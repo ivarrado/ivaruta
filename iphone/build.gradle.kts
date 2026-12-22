@@ -112,6 +112,7 @@ val compartePruebas = tasks.register("compartePruebas") {
             t = sale.joinToString("\n").replaceFirst(Regex("(?m)^(package .+)$"), "\$1; import compat.*; import pruebas.*").replace("Thread.sleep", "Hilo.sleep").replace("\"src/main/assets", "\"$raiz/src/main/assets")
             d.resolve("$n.kt").writeText(t)
         }
+        d.resolve("Raiz.kt").writeText("package pruebas\n\ninternal const val RAIZ_ANDROID = \"$raiz/src/main\"\n")
     }
 }
 

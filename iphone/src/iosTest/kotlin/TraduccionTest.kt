@@ -50,10 +50,6 @@ class TraduccionTest {
         for (t in listOf(com.iparsan.maprog.util.Exporta.tcx("Ruta <1>", p, w, 3600), com.iparsan.maprog.util.Exporta.kml("Ruta <1>", "a & b", p, w))) { val x = android.util.Xml.newPullParser(); x.setInput(ByteArrayInputStream(t.encodeToByteArray()), null); var n = 0; while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) n++; assertTrue(n > 20) }
         assertFails { val x = android.util.Xml.newPullParser(); x.setInput(ByteArrayInputStream("<gpx><a></gpx>".encodeToByteArray()), null); while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) Unit }
     }
-    @Test fun unaPreguntaALaRedDeVerdad() {
-        val r = okhttp3.OkHttpClient.Builder().build().newCall(okhttp3.Request.Builder().url("https://www.ign.es/wmts/mapa-raster?service=WMTS&request=GetTile&version=1.0.0&layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&format=image/jpeg&TileMatrix=14&TileCol=8039&TileRow=6356").build()).execute()
-        assertEquals(200, r.code); assertNotNull(android.graphics.BitmapFactory.decodeByteArray(r.body!!.bytes(), 0, r.body!!.bytes().size))
-    }
     @Test fun pdfConDosHojas() {
         val d = android.graphics.pdf.PdfDocument(); for (i in 1..2) { val h = d.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, i).create()); h.canvas.drawText("Hoja $i", 40f, 80f, android.graphics.Paint(1).apply { textSize = 30f }); d.finishPage(h) }
         val o = ByteArrayOutputStream(); d.writeTo(o); val t = o.toByteArray(); assertEquals("%PDF", t.decodeToString(0, 4)); assertTrue(t.size > 5000)

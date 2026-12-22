@@ -2,7 +2,9 @@
 package android.net
 
 import java.io.File
+import platform.Foundation.NSString
 import platform.Foundation.NSURL
+import platform.Foundation.precomposedStringWithCanonicalMapping
 
 /** Una dirección: de internet, de un archivo o de otra app («tel:», «geo:»). */
 class Uri private constructor(private val s: String, internal val ns: NSURL? = null) {
@@ -20,8 +22,9 @@ class Uri private constructor(private val s: String, internal val ns: NSURL? = n
     internal val url: NSURL? get() = ns ?: if (s.startsWith("/")) NSURL.fileURLWithPath(s) else NSURL.URLWithString(s)
     companion object {
         fun parse(s: String) = if (s.startsWith("file:")) Uri(s, NSURL.URLWithString(s)) else Uri(s)
-        fun fromFile(f: File): Uri = NSURL.fileURLWithPath(f.path).let { Uri(it.absoluteString!!, it) }
-        internal fun de(u: NSURL) = Uri(u.absoluteString ?: "", u)
+        fun fromFile(f: File): Uri = Uri("file://" + f.path.split('/').joinToString("/") { encode(it) }, NSURL.fileURLWithPath(f.path))
+        /** iOS da los nombres con las tildes separadas de su letra: se juntan, para que «Año» sea igual que el que se escribe */
+        internal fun de(u: NSURL) = Uri(if (u.fileURL) "file://" + (u.path as NSString?)?.precomposedStringWithCanonicalMapping.orEmpty().split('/').joinToString("/") { encode(it) } else u.absoluteString ?: "", u)
         fun encode(t: String?): String = buildString { for (b in t.orEmpty().encodeToByteArray()) { val c = (b.toInt() and 255).toChar(); if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "_-!.~'()*") append(c) else append('%').append((b.toInt() and 255).toString(16).uppercase().padStart(2, '0')) } }
         fun decode(t: String): String {
             if ('%' !in t) return t

@@ -18,6 +18,24 @@ defaults:
     working-directory: iphone
 
 jobs:
+  # Las mismas pruebas de cálculo que en Android, pasadas en el iPhone
+  calculos:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with: { path: ~/.konan, key: konan-2.4.21 }
+      - name: Pruebas de cálculo
+        run: chmod +x gradlew && ./gradlew iosSimulatorArm64Test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: calculos, path: iphone/build/reports/tests }
+
   # Prueba la app en un iPhone 16 simulado y guarda las capturas
   pruebas:
     runs-on: macos-26
@@ -34,10 +52,9 @@ jobs:
         run: |
           ls -d /Applications/Xcode*.app; xcodebuild -version
           xcrun simctl list devices available | grep -E "iOS|iPhone 1[67]" | head -40
-      - name: Pruebas de cálculo
-        run: chmod +x gradlew && ./gradlew iosSimulatorArm64Test --stacktrace
       - name: Compilar para el simulador
         run: |
+          chmod +x gradlew
           xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 build-for-testing CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error|warning: Kotlin|e: " xcode.log | head -60; tail -40 xcode.log; exit 1; }
       - name: Recorrer la app
         env:
@@ -61,7 +78,6 @@ jobs:
           path: |
             iphone/capturas
             iphone/pruebas.log
-            iphone/build/reports/tests
 
   # El archivo que se instala con SideStore. Va sin firmar: lo firma SideStore con el Apple ID de cada uno
   ipa:
