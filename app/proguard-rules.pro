@@ -9,3 +9,8 @@
 -keep class * implements io.ktor.client.HttpClientEngineContainer { *; }
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
+
+# El mapa de Google carga la mitad de su código desde los servicios de Google del móvil, que buscan estas clases
+# por su cuenta: se dejan enteras. Ocupan poco y así no depende de qué versión de los servicios tenga cada uno.
+-keep class com.google.android.gms.** { *; }
+-keep interface com.google.android.gms.** { *; }
