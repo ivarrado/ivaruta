@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyRow as Fila
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.verticalScroll as deArribaAbajo
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -55,7 +54,3 @@ fun LazyRow(
     modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), contentPadding: PaddingValues = PaddingValues(0.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: LazyListScope.() -> Unit,
 ) = Fila(modifier, state, contentPadding, false, horizontalArrangement, verticalAlignment, Frena, content = content)
-
-/** Una hoja tan alta que llega arriba del todo: mientras está abierta, la hora y la batería se ven sobre ella */
-@Composable
-fun BarraHoja(clara: Boolean) { val antes = androidx.compose.runtime.remember { App.clara }; DisposableEffect(clara) { App.barraClara(clara || antes); onDispose { App.barraClara(antes) } } }

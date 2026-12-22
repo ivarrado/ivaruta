@@ -68,7 +68,7 @@ jobs:
           mkdir -p capturas
           RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]); print(r[-1]['identifier'])")
           echo "Sistema: $RT"; ID=$(xcrun simctl create "Ivaruta 16 Pro" com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro $RT)
-          # Con «[mapa]» en el mensaje solo se prueba lo del mapa, que es más rápido
+          # Con «[mapa]» en el mensaje solo se prueban los mapas y las hojas, que es más rápido
           QUE="-skip-testing:Pruebas/Oscuro"; if git log -1 --format=%s | grep -qF "[mapa]"; then QUE="-only-testing:Pruebas/Recorrido/test07_mapa -only-testing:Pruebas/Recorrido/test08_ficha_mapa -only-testing:Pruebas/Recorrido/test14_otras"; fi
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLanguages -array es-ES

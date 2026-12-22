@@ -23,7 +23,7 @@ val pruebas = project.hasProperty("pruebas")
 val aparte = setOf("ui/components/GoogleMapView.kt", "ui/cimas/Camara.kt", "recording/BotonRapido.kt")
 
 /** Lo que, en vez de salir de la biblioteca, sale de «compat» con el mismo nombre */
-val propios = listOf("androidx.lifecycle.viewmodel.compose.viewModel", "androidx.compose.foundation.lazy.LazyColumn", "androidx.compose.foundation.lazy.LazyRow", "androidx.compose.foundation.verticalScroll", "androidx.compose.foundation.horizontalScroll")
+val propios = listOf("androidx.lifecycle.viewmodel.compose.viewModel", "androidx.compose.foundation.lazy.LazyColumn", "androidx.compose.foundation.lazy.LazyRow", "androidx.compose.foundation.verticalScroll", "androidx.compose.foundation.horizontalScroll", "androidx.compose.material3.ModalBottomSheet")
 
 /** Cambios de texto o de forma al copiar. Si Android cambia y alguno deja de encajar, la compilación se para y lo dice. */
 val retoques: Map<String, List<Pair<String, String>>> = mapOf(
@@ -46,12 +46,8 @@ val retoques: Map<String, List<Pair<String, String>>> = mapOf(
         // Al bajar, la cabecera pasa de la foto a un fondo claro y la hora y la batería tienen que verse oscuras
         "lista.firstVisibleItemScrollOffset > 500 } }" to "lista.firstVisibleItemScrollOffset > 500 } }; BarraClara(pasada && !mapaGrande && !com.iparsan.maprog.ui.theme.esOscuro())",
     ),
-    "ui/explore/ExploreScreen.kt" to listOf("    if (filtros) ModalBottomSheet(" to "    if (filtros) BarraHoja(!com.iparsan.maprog.ui.theme.esOscuro()); if (filtros) ModalBottomSheet("),
     "ui/record/Dialogos.kt" to listOf("dismissOnClickOutside = false)" to "dismissOnClickOutside = false, usePlatformInsets = false)"),
-    "ui/components/Capas.kt" to listOf(
-        "Con los mapas de Google no" to "Con los mapas de Apple no",
-        "fun HojaCapas(onCerrar: () -> Unit) {" to "fun HojaCapas(onCerrar: () -> Unit) { BarraHoja(!com.iparsan.maprog.ui.theme.esOscuro() && !MapPrefs.layer.isGoogle)",
-    ),
+    "ui/components/Capas.kt" to listOf("Con los mapas de Google no" to "Con los mapas de Apple no"),
     "ui/profile/AjustesScreen.kt" to listOf("scne.es) y Google." to "scne.es) y Apple."),
     "ui/tresd/TresDScreen.kt" to listOf(
         "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) {" to "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) : android.webkit.Puente3D {",

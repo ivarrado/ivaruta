@@ -88,9 +88,14 @@ final class Recorrido: XCTestCase {
         punto(0.7, 0.6).press(forDuration: 0.05, thenDragTo: punto(0.3, 0.4)); espera(5); foto("07-mapa-movido")
         toca("Elegir mapa"); espera(2); foto("07-capas")
         // Lo que se toca es la muestra, que está encima del nombre
-        func capa(_ n: String, _ f: String) { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5); foto(f + "-hoja"); if n.hasPrefix("Apple") { punto(0.5, 0.04).tap() } else { punto(0.5, 0.098).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.95)) }; espera(8); foto(f) }
-        capa("Apple Maps", "07-apple"); toca("Elegir mapa"); espera(2); capa("Apple Satélite", "07-apple-satelite")
-        toca("Elegir mapa"); espera(2); capa("Topográfico IGN", "07-topo"); toca("Elegir mapa"); espera(2); capa("Foto aérea", "07-foto")
+        func elige(_ n: String) { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5) }
+        func cerrada(_ c: String) { espera(2); XCTAssertFalse(hay("Encima del mapa").exists, "La hoja no se cierra \(c)") }
+        func rayita() -> XCUICoordinate { punto(0.5, 0).withOffset(CGVector(dx: 0, dy: hay("Mapa").frame.minY - 34)) }
+        elige("Apple Maps"); foto("07-apple-hoja"); punto(0.12, 0.05).tap(); cerrada("al tocar fuera"); espera(6); foto("07-apple")
+        toca("Elegir mapa"); espera(2); elige("Apple Satélite"); rayita().press(forDuration: 0.05, thenDragTo: punto(0.5, 0.95)); cerrada("al tirar de la rayita"); espera(6); foto("07-apple-satelite")
+        toca("Elegir mapa"); espera(2); elige("Topográfico IGN"); foto("07-topo-hoja"); rayita().press(forDuration: 0.05, thenDragTo: punto(0.5, 0.95)); cerrada("alta al tirar de la rayita"); espera(6); foto("07-topo")
+        toca("Elegir mapa"); espera(2); hay("Encima del mapa").swipeDown(); cerrada("al deslizar lo de dentro"); if hay("Encima del mapa").exists { rayita().tap(); cerrada("al tocar la rayita") }
+        toca("Elegir mapa"); espera(2); elige("Foto aérea"); punto(0.12, 0.05).tap(); cerrada("alta al tocar fuera"); foto("07-foto")
     }
 
     func test08_ficha_mapa() {
