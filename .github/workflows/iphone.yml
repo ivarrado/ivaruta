@@ -56,6 +56,11 @@ jobs:
         run: |
           chmod +x gradlew
           xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 build-for-testing CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error|warning: Kotlin|e: " xcode.log | head -60; tail -40 xcode.log; exit 1; }
+      # Para verla en un iPhone simulado desde cualquier ordenador (appetize.io): es una compilación de simulador, no vale para un iPhone de verdad
+      - name: Guardar la app del simulador
+        run: cd dd/Build/Products/Debug-iphonesimulator && zip -qry "$GITHUB_WORKSPACE/iphone/Ivaruta-simulador.zip" Ivaruta.app && ls -la "$GITHUB_WORKSPACE/iphone/Ivaruta-simulador.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: Ivaruta-simulador, path: iphone/Ivaruta-simulador.zip }
       - name: Recorrer la app
         env:
           TEST_RUNNER_CAPTURAS: ${{ github.workspace }}/iphone/capturas
