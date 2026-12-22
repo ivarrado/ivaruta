@@ -98,7 +98,7 @@ fun StatsScreen(onBack: () -> Unit, onOpenLocal: (Long) -> Unit) {
             Seccion("Por dónde has andado")
             if (calor.isNotEmpty()) Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(380.dp).clip(RoundedCornerShape(20.dp))) {
                 // Un color que se suma: por donde más pasas, más se marca
-                OsmMap(Modifier.fillMaxSize(), if (MapPrefs.layer.isGoogle) MapLayer.IGN_ORTO else MapPrefs.layer, remember(calor) { calor.map { MapLine(it, 0x99FF3D7F.toInt(), 4.5f) } }, fitTo = remember(calor) { calor.flatten() })
+                OsmMap(Modifier.fillMaxSize(), MapPrefs.layer, remember(calor) { calor.map { MapLine(it, 0x99FF3D7F.toInt(), 4.5f) } }, fitTo = remember(calor) { calor.flatten() })
                 LayerPicker(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp))
             }
             Seccion("En total")
