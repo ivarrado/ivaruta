@@ -85,9 +85,7 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
     var alMover: ((BoundingBox, Double) -> Unit)? = null; var alArrastrar: (() -> Unit)? = null; var alTocar: ((Double, Double) -> Unit)? = null; var alPulsar: ((Double, Double) -> Unit)? = null
     private var listo = false; private val espera = ArrayList<() -> Unit>()
     val vista: MKMapView = VistaMapa { mide() }
-    private fun mide() { if (listo) return; listo = true; pon(inicio.latitude, inicio.longitude, zoomInicial, false); espera.toList().forEach { it() }; espera.clear(); avisa()
-        // Recién puesto, MapKit aún da las medidas de antes: se vuelve a decir cuánto zoom hay, que es con lo que se agrupan las rutas
-        for (t in listOf(150L, 600L, 1500L)) compat.luego(t) { avisa(); compat.App.apunta("mapa de Apple: zoom ${zoom()}, pedido $zoomInicial") } }
+    private fun mide() { if (listo) return; listo = true; pon(inicio.latitude, inicio.longitude, zoomInicial, false); espera.toList().forEach { it() }; espera.clear(); avisa(); compat.App.apunta("mapa de Apple: zoom ${zoom()}, pedido $zoomInicial") }
     private fun cuando(f: () -> Unit) { if (listo) f() else espera += f }
     private val dentro: () -> Unit = { pon(null, null, zoom() + 1, true) }
 
@@ -105,7 +103,7 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
     // ---- Zoom como el de los otros mapas: a nivel 0 el mundo mide 256 puntos ----
     private fun zoom(): Double {
         val (w, h) = vista.bounds.useContents { size.width to size.height }; if (w <= 0) return zoomInicial
-        fun p(x: Double) = MKMapPointForCoordinate(vista.convertPoint(CGPointMake(x, h / 2), toCoordinateFromView = vista)).useContents { x to y }
+        fun p(x: Double) = MKMapPointForCoordinate(vista.convertPoint(CGPointMake(x, h / 2), toCoordinateFromView = vista)).useContents { this.x to this.y }
         val a = p(w / 2 - 40); val b = p(w / 2 + 40); val d = kotlin.math.hypot(b.first - a.first, b.second - a.second); return log2(MUNDO * 80 / d / 256)
     }
     private fun pon(lat: Double?, lon: Double?, z: Double, animado: Boolean) {

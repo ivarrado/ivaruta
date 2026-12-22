@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -61,7 +62,7 @@ private class Sitio(val ambito: CoroutineScope, val dens: Float, val fuera: () -
     fun mide(h: Float) { val nueva = alto == 0f && h > 0; alto = h; if (nueva) { y = h; va(0f, 0f) } }
     private fun va(a: Float, v: Float) { mueve?.cancel(); mueve = ambito.launch { animate(y, a, v, tween(260)) { n, _ -> y = n.coerceAtLeast(0f) } } }
     fun arrastra(d: Float) { if (cerrando) return; mueve?.cancel(); y = (y + d).coerceIn(0f, alto) }
-    fun suelta(v: Float) { if (cerrando) return; if (v > 700 * dens || y > alto * 0.3f && v > -300 * dens) cierra() else if (y > 0) va(0f, 0f) }
+    fun suelta(v: Float) { if (cerrando) return; App.apunta("hoja: suelta en ${y.toInt()} de ${alto.toInt()} a ${v.toInt()}"); if (v > 450 * dens || y > minOf(alto * 0.25f, 150 * dens) && v > -300 * dens) cierra() else if (y > 0) va(0f, 0f) }
     /** Pase lo que pase con la animación, en medio segundo la hoja está cerrada: en el iPhone no hay botón «atrás» para salir de ella */
     fun cierra() { if (cerrando) return; cerrando = true; App.apunta("hoja: se cierra"); mueve?.cancel()
         ambito.launch { withTimeoutOrNull(500) { animate(y, alto, 0f, tween(200)) { n, _ -> y = n } } ?: App.apunta("hoja: sin animación"); fuera(); App.apunta("hoja: cerrada") } }
@@ -75,7 +76,8 @@ private class Sitio(val ambito: CoroutineScope, val dens: Float, val fuera: () -
 /**
  * La hoja que sube desde abajo. La de Material para iPhone se queda bloqueada, sin poder cerrarse, si cambia de
  * tamaño mientras está abierta (al elegir otro mapa, por ejemplo). Esta hace lo mismo: se cierra al tocar fuera,
- * al tocar la rayita o al tirar hacia abajo, y nunca tapa la hora.
+ * al tocar la rayita o al tirar hacia abajo, y por alta que sea siempre deja arriba un trozo de fondo que tocar
+ * (en la franja de la hora no vale: esos toques se los queda iOS).
  */
 @Composable
 fun ModalBottomSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") sheetState: SheetState = rememberModalBottomSheetState(), content: @Composable ColumnScope.() -> Unit) {
@@ -86,7 +88,7 @@ fun ModalBottomSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().drawBehind { drawRect(sombra, alpha = s.visto) }.pointerInput(s) { detectTapGestures { s.cierra() } }.semantics { contentDescription = "Cerrar hoja"; onClick { s.cierra(); true } })
             Surface(
-                modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).widthIn(max = BottomSheetDefaults.SheetMaxWidth).fillMaxWidth()
+                modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 36.dp).widthIn(max = BottomSheetDefaults.SheetMaxWidth).fillMaxWidth()
                     .onSizeChanged { s.mide(it.height.toFloat()) }.offset { IntOffset(0, s.y.coerceAtMost(20_000f).toInt()) }.nestedScroll(s)
                     .draggable(rememberDraggableState { s.arrastra(it) }, Orientation.Vertical, onDragStopped = { s.suelta(it) }),
                 shape = BottomSheetDefaults.ExpandedShape, color = BottomSheetDefaults.ContainerColor,
