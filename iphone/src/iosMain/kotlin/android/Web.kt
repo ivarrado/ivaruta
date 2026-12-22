@@ -86,7 +86,7 @@ class WebView(c: Context) : Vista {
         }
     }
     private val control = WKUserContentController()
-    internal val wk = WKWebView(CGRectZero.readValue(), WKWebViewConfiguration().apply { userContentController = control; setURLSchemeHandler(Propios, ESQUEMA); allowsInlineMediaPlayback = true })
+    internal val wk = WKWebView(CGRectZero.readValue(), WKWebViewConfiguration().apply { userContentController = control; setURLSchemeHandler(propios, ESQUEMA); allowsInlineMediaPlayback = true })
     val settings = WebSettings(this)
 
     private val nav = object : NSObject(), WKNavigationDelegateProtocol, WKUIDelegateProtocol {
@@ -136,7 +136,8 @@ class WebView(c: Context) : Vista {
 }
 
 /** Sirve a la vista 3D sus archivos, que van dentro de la app. */
-private object Propios : NSObject(), WKURLSchemeHandlerProtocol {
+private val propios by lazy { Propios() }
+private class Propios : NSObject(), WKURLSchemeHandlerProtocol {
     private fun tipo(n: String) = when (n.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "css" -> "text/css"; else -> "application/octet-stream" }
     @ObjCSignatureOverride override fun webView(webView: WKWebView, startURLSchemeTask: WKURLSchemeTaskProtocol) {
         val u = startURLSchemeTask.request.URL!!; val f = File(compat.rutaDentro(".", u.path.orEmpty().trimStart('/')))

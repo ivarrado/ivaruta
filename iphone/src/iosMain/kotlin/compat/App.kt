@@ -41,6 +41,7 @@ object App {
         Modelos.fabrica[CimasViewModel::class] = { CimasViewModel(it) }
         android.app.Service.fabrica[RecordingService::class] = { RecordingService() }
         SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient(Darwin) { install(UserAgent) { agent = MaprogApp.USER_AGENT } } })) }.crossfade(true).build() }
+        Servicios.gps // el GPS tiene que nacer en el hilo de la pantalla
         Avisos.prepara(); MaprogApp().onCreate()
         CoroutineScope(Dispatchers.IO).launch { runCatching { org.osmdroid.tileprovider.modules.SqlTileWriter.recorta() } }
         actividad = MainActivity()
