@@ -85,7 +85,9 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
     var alMover: ((BoundingBox, Double) -> Unit)? = null; var alArrastrar: (() -> Unit)? = null; var alTocar: ((Double, Double) -> Unit)? = null; var alPulsar: ((Double, Double) -> Unit)? = null
     private var listo = false; private val espera = ArrayList<() -> Unit>()
     val vista: MKMapView = VistaMapa { mide() }
-    private fun mide() { if (listo) return; listo = true; pon(inicio.latitude, inicio.longitude, zoomInicial, false); espera.toList().forEach { it() }; espera.clear(); avisa() }
+    private fun mide() { if (listo) return; listo = true; pon(inicio.latitude, inicio.longitude, zoomInicial, false); espera.toList().forEach { it() }; espera.clear(); avisa()
+        // Recién puesto, MapKit aún da las medidas de antes: se vuelve a decir cuánto zoom hay, que es con lo que se agrupan las rutas
+        for (t in listOf(150L, 600L, 1500L)) compat.luego(t) { avisa(); compat.App.apunta("mapa de Apple: zoom ${zoom()}, pedido $zoomInicial") } }
     private fun cuando(f: () -> Unit) { if (listo) f() else espera += f }
     private val dentro: () -> Unit = { pon(null, null, zoom() + 1, true) }
 

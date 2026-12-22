@@ -88,9 +88,9 @@ final class Recorrido: XCTestCase {
         punto(0.7, 0.6).press(forDuration: 0.05, thenDragTo: punto(0.3, 0.4)); espera(5); foto("07-mapa-movido")
         toca("Elegir mapa"); espera(2); foto("07-capas"); app.terminate()
         // Cada mapa y cada forma de cerrar la hoja. Lo que se toca es la muestra, que está encima del nombre
-        let fuera = { self.punto(0.12, 0.09).tap() }
+        let fuera = { self.punto(0.12, 0.05).tap() }
         let tira = { self.hay("Mapa").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 100, dy: -30)).press(forDuration: 0.05, thenDragTo: self.punto(0.5, 0.95)) }
-        let dentro = { self.hay("Encima del mapa").swipeDown() }
+        let dentro = { self.punto(0.75, 0.6).press(forDuration: 0.05, thenDragTo: self.punto(0.75, 0.97)) }
         for (n, f, forma, c) in [("", "", "fuera", fuera), ("", "", "tira", tira), ("", "", "dentro", dentro), ("Topográfico IGN", "07-topo", "fuera", fuera), ("Apple Maps", "07-apple", "fuera", fuera), ("Apple Satélite", "07-apple-satelite", "tira", tira), ("Foto aérea", "07-foto", "dentro", dentro)] {
             abre("explore"); toca("Mapa"); espera(5); toca("Elegir mapa"); espera(2)
             if !n.isEmpty { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5); foto(f + "-hoja") }
@@ -100,7 +100,7 @@ final class Recorrido: XCTestCase {
     }
 
     func test08_ficha_mapa() {
-        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); app.swipeUp(); espera(2)
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); punto(0.5, 0.75).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.25)); espera(2.5)
         toca("Abrir mapa"); espera(9); foto("08-ficha-mapa"); toca("Cerrar el mapa"); espera(2)
         app.swipeUp(); espera(1.5)
         toca("Verla en 3D"); espera(30); foto("08-tresd"); punto(0.3, 0.5).press(forDuration: 0.05, thenDragTo: punto(0.7, 0.5)); espera(3); foto("08-tresd-girado"); toca("Cerrar"); espera(3)
