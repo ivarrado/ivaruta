@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -15,22 +16,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.iparsan.maprog.BuildConfig
+import com.iparsan.maprog.MaprogApp
 import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.recording.ModoGps
 import com.iparsan.maprog.recording.Tema
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.ui.components.OfflineMaps
 import com.iparsan.maprog.ui.theme.cifra
+import com.iparsan.maprog.ui.trail.comparte
+import com.iparsan.maprog.util.Bateria
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
     val ctx = LocalContext.current
-    val abrir = LocalUriHandler.current
+    val web = LocalUriHandler.current
+    fun abre(u: String) { runCatching { web.openUri(u) }.onFailure { Toast.makeText(ctx, "No hay ninguna app para abrirlo", Toast.LENGTH_SHORT).show() } }
+    val repo = MaprogApp.instance.repo
+    val propias by repo.trails.myTrails().collectAsState(initial = emptyList())
+    var copiando by remember { mutableStateOf<String?>(null) }
+    var exenta by remember { mutableStateOf(Bateria.exenta(ctx)) }
+    LifecycleResumeEffect(Unit) { exenta = Bateria.exenta(ctx); onPauseOrDispose {} }
     val scope = rememberCoroutineScope()
     val a by Ajustes.estado.collectAsStateWithLifecycle()
     var borrarCuenta by remember { mutableStateOf(false) }
@@ -58,12 +70,13 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
             Titulo("Voz")
             Interruptor("Avisos hablados", "Dice los desvíos, los puntos de interés y el final de la ruta", a.voz) { v -> Ajustes.cambia { it.copy(voz = v) } }
             Interruptor("Cada kilómetro", "Kilómetro, tiempo y lo que queda", a.vozCadaKm, a.voz) { v -> Ajustes.cambia { it.copy(vozCadaKm = v) } }
-
             Interruptor("Giros", "Te dice hacia dónde ir en cada cruce de la ruta que sigues", a.vozGiros, a.voz) { v -> Ajustes.cambia { it.copy(vozGiros = v) } }
 
             Titulo("Grabación")
             ModoGps.entries.forEach { m -> Eleccion(m.label, m.detalle, a.modoGps == m) { Ajustes.cambia { it.copy(modoGps = m) } } }
             Interruptor("Pantalla siempre encendida", "Solo mientras grabas. Gasta bastante batería", a.pantallaEncendida) { v -> Ajustes.cambia { it.copy(pantallaEncendida = v) } }
+
+            if (!exenta) Enlace("Que Android no corte la grabación", "Deja a Ivaruta fuera del ahorro de batería. Algunos móviles cierran las apps con la pantalla apagada") { Bateria.pide(ctx) }
 
             Titulo("Privacidad al publicar")
             Text("Se ocultan el principio y el final de tus rutas para que nadie sepa dónde vives o aparcas.", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -81,16 +94,26 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
             Enlace("Descargar una zona", "Para moverte por ella sin cobertura, sigas o no una ruta", f = onZonas)
             Enlace(if (n == 0) "No hay ninguno" else "Borrar los mapas descargados", if (n == 0) "Se descargan desde la ficha de cada ruta" else "$n ${if (n == 1) "mapa ocupa" else "mapas ocupan"} ${OfflineMaps.totalBytes() / 1_000_000} MB", n > 0) { borrarMapas = true }
 
+            Titulo("Tus rutas")
+            Enlace(copiando ?: "Guardar una copia de todas", if (propias.isEmpty()) "Todavía no tienes ninguna" else "Un ZIP con ${if (propias.size == 1) "tu ruta" else "tus ${propias.size} rutas"} en GPX. Se recupera desde Perfil, Importar", propias.isNotEmpty() && copiando == null) {
+                scope.launch {
+                    copiando = "Preparando la copia"
+                    try { comparte(ctx, repo.exportaTodo { n, de -> copiando = "Preparando la copia, $n de $de" }, "application/zip", "Guardar la copia de tus rutas") }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Toast.makeText(ctx, "No se ha podido crear la copia. ¿Queda sitio en el móvil?", Toast.LENGTH_LONG).show() }
+                    finally { copiando = null }
+                }
+            }
+
             if (dentro) {
                 Titulo("Cuenta")
-                Enlace("Cerrar sesión", Social.currentEmail().orEmpty()) { scope.launch { Social.signOut(); dentro = false; onBack() } }
+                Enlace("Cerrar sesión", Social.currentEmail().orEmpty()) { scope.launch { runCatching { Social.signOut() }; dentro = false; onBack() } }
                 Enlace("Borrar mi cuenta", "Borra tu perfil y todo lo que has publicado", rojo = true) { borrarCuenta = true }
             }
 
             Titulo("Ivaruta")
-            Enlace("Política de privacidad", "Qué datos se usan y para qué") { abrir.openUri("https://ivaruta.app/privacidad/") }
-            Enlace("Escríbenos", "yo@ivarrado.me") { runCatching { abrir.openUri("mailto:yo@ivarrado.me?subject=Ivaruta%20${BuildConfig.VERSION_NAME}") } }
-            Enlace("Código fuente", "Software libre, licencia GPL-3.0") { abrir.openUri("https://github.com/ivarrado/ivaruta") }
+            Enlace("Política de privacidad", "Qué datos se usan y para qué") { abre("https://ivaruta.app/privacidad/") }
+            Enlace("Escríbenos", "yo@ivarrado.me") { abre("mailto:yo@ivarrado.me?subject=Ivaruta%20${BuildConfig.VERSION_NAME}") }
+            Enlace("Código fuente", "Software libre, licencia GPL-3.0") { abre("https://github.com/ivarrado/ivaruta") }
             Text(
                 "Versión ${BuildConfig.VERSION_NAME}\n\nMapas: colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA), IGN y PNOA (CC BY 4.0 ign.es, scne.es) y Google.\n" +
                     "Senderos señalizados en el mapa: waymarkedtrails.org (CC BY-SA).\nSenderos homologados: FEDME, del Centro de Descargas del CNIG (CC BY 4.0).\nCimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).\nRelieve: Terrain Tiles, en AWS Open Data.\nCaminos del planificador: BRouter y Valhalla, con datos de OpenStreetMap.\nVista 3D: MapLibre (BSD).\nPrevisión: MET Norway (CC BY 4.0).\nLetra: Barlow, de Jeremy Tribby (OFL).",
@@ -122,10 +145,10 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
 
 @Composable
 private fun Interruptor(t: String, d: String, v: Boolean, activo: Boolean = true, f: (Boolean) -> Unit) = Row(
-    Modifier.fillMaxWidth().clickable(enabled = activo) { f(!v) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().toggleable(v, activo, Role.Switch, onValueChange = f).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(t, style = MaterialTheme.typography.titleSmall); Text(d, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    Switch(v, f, enabled = activo)
+    Switch(v, null, enabled = activo)
 }
 
 @Composable

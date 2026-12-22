@@ -41,6 +41,8 @@ object Rutero {
     private fun pide(url: String): String {
         http.newCall(Request.Builder().url(url).header("User-Agent", MaprogApp.USER_AGENT).build()).execute().use { r ->
             val t = r.body?.string().orEmpty()
+            // Saturado o caído no es lo mismo que «no hay camino»: entonces se prueba con el otro servidor
+            if (r.code == 403 || r.code == 429 || r.code >= 500) throw java.io.IOException("El servidor de caminos ha respondido ${r.code}")
             if (!r.isSuccessful) throw SinCamino(t.take(200))
             return t
         }
@@ -49,9 +51,9 @@ object Rutero {
     /** Camino entre dos puntos, con altitud. En línea recta no usa la red. */
     suspend fun tramo(a: TrackPt, b: TrackPt, modo: Modo): List<TrackPt> = withContext(Dispatchers.IO) {
         if (modo == Modo.RECTA) return@withContext recta(a, b)
-        try { brouter(listOf(a, b), modo) }
-        catch (e: SinCamino) { throw SinCamino("No hay ningún camino que una esos dos puntos. Prueba en línea recta.") }
-        catch (e: java.io.IOException) { valhalla(listOf(a, b), modo) }
+        try {
+            try { brouter(listOf(a, b), modo) } catch (e: java.io.IOException) { valhalla(listOf(a, b), modo) }
+        } catch (e: SinCamino) { throw SinCamino("No hay ningún camino que una esos dos puntos. Prueba en línea recta.") }
     }
 
     fun recta(a: TrackPt, b: TrackPt): List<TrackPt> {
@@ -96,7 +98,7 @@ object Rutero {
             val l = TrackMath.cumulative(r).last() / 1000; val e = kotlin.math.abs(l - km) / km
             if (e < error) { error = e; mejor = r }
             if (e < 0.12) break
-            radio = (radio * (km / l).coerceIn(0.35, 2.5))
+            radio = (radio * (if (l > 0) km / l else 2.5).coerceIn(0.35, 2.5))
         }
         mejor ?: throw SinCamino("No sale una ruta circular desde ahí. Prueba con otra distancia u otro punto.")
     }

@@ -20,7 +20,9 @@ import android.location.OnNmeaMessageListener
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.BatteryManager
 import android.os.Looper
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -30,6 +32,7 @@ import androidx.core.content.ContextCompat
 import com.iparsan.maprog.R
 import com.iparsan.maprog.remote.EnVivo
 import com.iparsan.maprog.ui.MainActivity
+import com.iparsan.maprog.util.Activity
 import com.iparsan.maprog.util.Altimetro
 import com.iparsan.maprog.util.Fmt
 import com.iparsan.maprog.util.FollowEvent
@@ -38,6 +41,7 @@ import com.iparsan.maprog.util.Seguidor
 import com.iparsan.maprog.util.TrackMath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -62,6 +66,25 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
     private var kmAnunciado = 0
     private var guia: Pair<FollowTarget, Guia>? = null
     private val nmea = OnNmeaMessageListener { frase, _ -> altimetro.nmea(frase) }
+    /**
+     * Las posiciones de las antenas y el wifi van con su propio oyente. Con el mismo del GPS, en los móviles que no
+     * tienen esa ubicación (sin servicios de Google) la segunda petición falla y Android anula también la del GPS:
+     * la grabación se quedaba en «Buscando GPS» para siempre.
+     */
+    private val antenas = object : LocationListener {
+        override fun onLocationChanged(location: Location) = this@RecordingService.onLocationChanged(location)
+        @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+    }
+    private var tareas: Job? = null
+    /** Sin esto, algunos móviles se duermen con la pantalla apagada y dejan huecos en la ruta. Caduca solo si la app falla. */
+    private val despierto by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ivaruta:grabacion").apply { setReferenceCounted(false) } }
+    private var avisadaPausa = false
+    private var avisadaBateria = false
+    private var avisadoCoche = false
+    private var deprisa = 0
+    private var vueltas = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,8 +97,9 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { stopEverything(); return START_NOT_STICKY }
-            ACTION_PAUSE -> Recorder.pause()
-            ACTION_RESUME -> Recorder.resume()
+            ACTION_PAUSE -> { Recorder.pause(); quitaAviso() }
+            ACTION_RESUME -> { Recorder.resume(); quitaAviso() }
+            ACTION_AHORRO -> { Ajustes.cambia { it.copy(modoGps = ModoGps.AHORRO) }; quitaAviso() }
         }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         try {
@@ -104,11 +128,36 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
         getSystemService(SensorManager::class.java)?.let { sm ->
             sm.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let { sm.registerListener(this, it, 1_000_000) }
         }
-        scope.launch {
-            while (isActive) { delay(5000); if (enMarcha) { Recorder.compruebaSenal(); actualizaNotificacion(); launch(Dispatchers.IO) { EnVivo.avanza(this@RecordingService, Recorder.state.value) } } }
+        tareas?.cancel()
+        tareas = scope.launch {
+            launch {
+                while (isActive) {
+                    if (vueltas++ % 12 == 0) { mantenDespierto(); compruebaBateria() } // una vez por minuto
+                    delay(5000)
+                    Recorder.compruebaSenal(); actualizaNotificacion()
+                    launch(Dispatchers.IO) { EnVivo.avanza(this@RecordingService, Recorder.state.value) }
+                }
+            }
+            // Si se cambia el modo de GPS en Ajustes, se aplica sin parar la grabación
+            launch { Ajustes.estado.map { it.modoGps }.distinctUntilChanged().drop(1).collect { pideGps(); mantenDespierto() } }
+            launch { Recorder.state.map { it.status }.distinctUntilChanged().drop(1).collect { mantenDespierto() } }
         }
-        // Si se cambia el modo de GPS en Ajustes, se aplica sin parar la grabación
-        scope.launch { Ajustes.estado.map { it.modoGps }.distinctUntilChanged().drop(1).collect { pideGps() } }
+    }
+
+    /** Solo mientras se graba, y no en el modo de ahorro: entre punto y punto pasan diez segundos y el móvil puede descansar. */
+    private fun mantenDespierto() {
+        val si = enMarcha && Recorder.state.value.status == RecStatus.RECORDING && Ajustes.actual.modoGps != ModoGps.AHORRO
+        runCatching { if (si) despierto.acquire(3 * 60_000L) else if (despierto.isHeld) despierto.release() }
+    }
+
+    /** Con poca batería, propone gastar menos: lo peor que puede pasar en el monte es quedarse sin móvil. */
+    private fun compruebaBateria() {
+        val b = getSystemService(BatteryManager::class.java) ?: return
+        val n = b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        if (b.isCharging || n > 20) { avisadaBateria = false; return }
+        if (avisadaBateria || n !in 1..15 || Recorder.state.value.status != RecStatus.RECORDING || Ajustes.actual.modoGps == ModoGps.AHORRO) return
+        avisadaBateria = true
+        avisa("Te queda un $n % de batería", "En modo Ahorro la grabación gasta bastante menos", "Pasar a Ahorro" to ACTION_AHORRO)
     }
 
     @SuppressLint("MissingPermission")
@@ -116,6 +165,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
         val modo = Ajustes.actual.modoGps
         try {
             lm.removeUpdates(this)
+            lm.removeUpdates(antenas)
             lm.removeNmeaListener(nmea)
             // Se pide aunque el GPS esté apagado: así empieza a grabar en cuanto se enciende
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, modo.intervaloMs, modo.distanciaM, this, Looper.getMainLooper())
@@ -128,7 +178,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
             Recorder.senal(SenalGps.APAGADO)
         }
         // Las antenas y el wifi solo sirven para situarte en el mapa hasta que haya GPS
-        try { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000L, 20f, this, Looper.getMainLooper()) }
+        try { if (LocationManager.NETWORK_PROVIDER in lm.allProviders) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10_000L, 20f, antenas, Looper.getMainLooper()) }
         catch (_: SecurityException) {} catch (_: IllegalArgumentException) {}
     }
 
@@ -148,7 +198,35 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
         ev.forEach { avisaEvento(it) }
         if (ev.isEmpty()) anunciaGiro()
         anunciaKm()
+        if (gps) olvidos(location)
     }
+
+    /** Los dos despistes de siempre: echar a andar con la grabación en pausa, y volver en coche sin haberla parado. */
+    private fun olvidos(l: Location) {
+        val s = Recorder.state.value
+        if (l.accuracy > 30) return
+        if (s.status == RecStatus.PAUSED) {
+            val u = s.points.lastOrNull() ?: return
+            val d = TrackMath.distance(u.lat, u.lon, l.latitude, l.longitude)
+            if (!avisadaPausa && d > 200) {
+                avisadaPausa = true
+                if (Ajustes.actual.vibrar) vibrate(longArrayOf(0, 200, 150, 200))
+                avisa("La grabación sigue en pausa", "Te has movido ${Fmt.km(d)} desde que la paraste", "Reanudar" to ACTION_RESUME)
+            }
+            return
+        }
+        avisadaPausa = false
+        // Medio minuto largo a más de 40 km/h en una ruta a pie
+        deprisa = if (s.activity in Activity.A_PIE && l.hasSpeed() && l.speed * 3.6 > 40) deprisa + 1 else 0
+        if (deprisa == 0) return
+        if (!avisadoCoche && deprisa * Ajustes.actual.modoGps.intervaloMs >= 40_000) {
+            avisadoCoche = true
+            if (Ajustes.actual.vibrar) vibrate(longArrayOf(0, 200, 150, 200))
+            avisa("¿Vas en coche?", "Ivaruta sigue grabando la ruta", "Pausar" to ACTION_PAUSE)
+        }
+    }
+
+    private fun quitaAviso() = getSystemService(NotificationManager::class.java).cancel(NOTIF_AVISO)
 
     override fun onSensorChanged(e: SensorEvent) { altimetro.presion(e.values[0]) }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -282,7 +360,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
 
     private fun actualizaNotificacion() = getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification())
 
-    private fun avisa(titulo: String, texto: String) {
+    private fun avisa(titulo: String, texto: String, boton: Pair<String, String>? = null) {
         val n = NotificationCompat.Builder(this, CANAL_AVISOS)
             .setSmallIcon(R.drawable.ic_notificacion)
             .setColor(ContextCompat.getColor(this, R.color.granada))
@@ -291,6 +369,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setAutoCancel(true).setTimeoutAfter(10 * 60_000)
             .setContentIntent(abrirApp())
+            .apply { boton?.let { (que, orden) -> addAction(0, que, accion(orden)) } }
             .build()
         getSystemService(NotificationManager::class.java).notify(NOTIF_AVISO, n)
     }
@@ -304,7 +383,9 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
     private fun suelta() {
         if (!enMarcha) return
         enMarcha = false; activo = false
-        runCatching { lm.removeUpdates(this); lm.removeNmeaListener(nmea) }
+        tareas?.cancel(); tareas = null
+        runCatching { if (despierto.isHeld) despierto.release() }
+        runCatching { lm.removeUpdates(this); lm.removeUpdates(antenas); lm.removeNmeaListener(nmea) }
         getSystemService(SensorManager::class.java)?.unregisterListener(this)
         voz.cierra()
     }
@@ -323,6 +404,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
         const val ACTION_STOP = "stop"
         const val ACTION_PAUSE = "pausa"
         const val ACTION_RESUME = "sigue"
+        const val ACTION_AHORRO = "ahorro"
 
         /** El servicio está recibiendo el GPS en este momento */
         @Volatile var activo = false

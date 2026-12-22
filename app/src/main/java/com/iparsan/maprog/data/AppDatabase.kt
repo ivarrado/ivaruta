@@ -35,6 +35,9 @@ abstract class TrailDao {
     @Query("SELECT * FROM trails WHERE remoteId = :remoteId LIMIT 1")
     abstract suspend fun byRemoteId(remoteId: String): TrailEntity?
 
+    @Query("SELECT * FROM trails WHERE saved = 0 ORDER BY createdAt")
+    abstract suspend fun propias(): List<TrailEntity>
+
     @Query("SELECT * FROM trails WHERE pendingUpload = 1")
     abstract suspend fun pending(): List<TrailEntity>
 
@@ -64,6 +67,15 @@ abstract class TrailDao {
 
     @Insert
     abstract suspend fun insertWaypoints(wpts: List<WaypointEntity>)
+
+    /** Fotos de los puntos de todas las rutas: las que no estén aquí sobran en el móvil. */
+    @Query("SELECT photo FROM waypoints WHERE photo IS NOT NULL")
+    abstract suspend fun fotos(): List<String>
+
+    /** Una ruta igual que ya estaba (al importar dos veces el mismo archivo o recuperar una copia). */
+    @Query("SELECT id FROM trails WHERE name = :nombre AND ABS(distanceM - :metros) < 2 AND ABS(elevGainM - :subida) < 2 AND createdAt / 1000 = :fecha / 1000 " +
+        "AND EXISTS (SELECT 1 FROM points p WHERE p.trailId = trails.id AND p.seq = 0 AND ABS(p.lat - :lat) < 0.0001 AND ABS(p.lon - :lon) < 0.0001) LIMIT 1")
+    abstract suspend fun repetida(nombre: String, metros: Double, subida: Double, fecha: Long, lat: Double, lon: Double): Long?
 
     @Query("DELETE FROM points WHERE trailId = :trailId")
     abstract suspend fun borraPuntos(trailId: Long)

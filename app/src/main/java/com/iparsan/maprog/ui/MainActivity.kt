@@ -40,6 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,11 +122,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         if (savedInstanceState == null) atiende(intent)
         setContent {
-            val ajustes by Ajustes.estado.collectAsStateWithLifecycle()
             val oscuro = esOscuro()
+            // Se decide una vez: quien llega por un enlace ve la ruta, y la bienvenida le saldrá la próxima vez
+            var bienvenida by rememberSaveable { mutableStateOf(!Ajustes.actual.bienvenidaVista) }
+            LaunchedEffect(destino.value) { if (destino.value != null) bienvenida = false }
             IvarutaTheme(oscuro) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    if (!ajustes.bienvenidaVista && destino.value == null) Bienvenida {} else MaprogRoot(destino.value, oscuro) { destino.value = null }
+                    if (bienvenida && destino.value == null) Bienvenida { bienvenida = false } else MaprogRoot(destino.value, oscuro) { destino.value = null }
                 }
             }
         }
@@ -152,6 +156,7 @@ class MainActivity : ComponentActivity() {
             // Solo en las compilaciones de depuración: abrir una pantalla directamente, para las pruebas
             "prueba.RUTA" -> if (com.iparsan.maprog.BuildConfig.DEBUG) destino.value = intent.getStringExtra("ruta")
             Intent.ACTION_SEND -> compartido(intent)
+            Intent.ACTION_SEND_MULTIPLE -> androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.takeIf { it.isNotEmpty() }?.let { importa(*it.toTypedArray()) }
             Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return
                 if (uri.scheme == "https") rutaDelEnlace(uri)?.let { destino.value = Routes.remoteTrail(it) } else importa(uri)
@@ -171,10 +176,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun importa(uri: Uri) {
+    private fun importa(vararg uris: Uri) {
         lifecycleScope.launch {
-            try { destino.value = Routes.localTrail((application as MaprogApp).repo.importGpx(uri)); Toast.makeText(this@MainActivity, "Ruta importada", Toast.LENGTH_SHORT).show() }
-            catch (e: Exception) { Toast.makeText(this@MainActivity, "No se ha podido importar: ${e.message}", Toast.LENGTH_LONG).show() }
+            val (ids, aviso) = importaVarios((application as MaprogApp).repo, uris.toList())
+            Toast.makeText(this@MainActivity, aviso, Toast.LENGTH_LONG).show()
+            if (ids.size == 1) destino.value = Routes.localTrail(ids[0]) else if (ids.isNotEmpty()) destino.value = Routes.PROFILE
         }
     }
 
@@ -185,6 +191,20 @@ class MainActivity : ComponentActivity() {
         /** Identificador de la ruta en un enlace de ivaruta.app («https://ivaruta.app/ruta/?id=…»). */
         fun rutaDelEnlace(uri: Uri): String? =
             if (uri.host != "ivaruta.app") null else runCatching { uri.getQueryParameter("id") }.getOrNull()?.takeIf { uuid.matches(it) }
+    }
+}
+
+/** Importa unos cuantos archivos y dice en una frase cómo ha ido. */
+suspend fun importaVarios(repo: com.iparsan.maprog.data.Repo, uris: List<Uri>): Pair<List<Long>, String> {
+    val ids = ArrayList<Long>(); var fallo: String? = null; var malos = 0
+    for (u in uris) try { ids += repo.importa(u) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: com.iparsan.maprog.data.Repo.NoImportable) { malos++; fallo = e.message } catch (e: Exception) { malos++ }
+    val bien = ids.distinct()
+    return bien to when {
+        bien.isEmpty() -> "No se ha podido importar. ${fallo ?: "Comprueba que sea un archivo GPX"}."
+        malos > 0 -> "Importadas ${bien.size}. ${if (malos == 1) "Un archivo no se ha podido leer" else "$malos archivos no se han podido leer"}."
+        bien.size == 1 -> "Ruta importada"
+        else -> "${bien.size} rutas importadas"
     }
 }
 
@@ -205,7 +225,7 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
         if (destino != null) {
             // Si la app se acaba de abrir, se espera a que la navegación esté lista
             snapshotFlow { nav.currentBackStackEntry }.first { it != null }
-            runCatching { if (destino == Routes.RECORD) nav.goTab(destino) else nav.navigate(destino) }
+            runCatching { if (destino == Routes.RECORD || destino == Routes.PROFILE) nav.goTab(destino) else nav.navigate(destino) }
             onAbierto()
         }
     }

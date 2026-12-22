@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.North
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -35,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -144,11 +147,15 @@ object MapPrefs {
 object MapZoom {
     internal var zoomIn: (() -> Unit)? = null
     internal var zoomOut: (() -> Unit)? = null
+    internal var norte: (() -> Unit)? = null
+    /** Cuánto está girado el mapa que se ve, en grados: el rumbo que queda arriba (0 = norte) */
+    var giro by mutableFloatStateOf(0f)
+        internal set
     /** Lleva el mapa a la vista que se calcule con su ancho y su alto en dp */
     private var lleva: (((Double, Double) -> Vista?) -> Unit)? = null
 
-    internal fun attach(zIn: () -> Unit, zOut: () -> Unit, va: ((Double, Double) -> Vista?) -> Unit) { zoomIn = zIn; zoomOut = zOut; lleva = va }
-    internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null; lleva = null } }
+    internal fun attach(zIn: () -> Unit, zOut: () -> Unit, alNorte: () -> Unit, va: ((Double, Double) -> Vista?) -> Unit) { zoomIn = zIn; zoomOut = zOut; norte = alNorte; lleva = va }
+    internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null; norte = null; lleva = null; giro = 0f } }
 
     /** Mueve el mapa hasta que se vean todos los puntos, dejando libre lo que tapan los botones ([arriba]) y las tarjetas ([abajo]). */
     fun encuadra(puntos: List<Pair<Double, Double>>, arriba: Double, abajo: Double, zoomMax: Double = 15.5) { lleva?.invoke { w, h -> Encuadre.de(puntos, w, h, arriba, abajo, zoomMax = zoomMax) } }
@@ -182,6 +189,8 @@ fun OsmMap(
     myLat: Double? = null,
     myLon: Double? = null,
     rumbo: Double? = null,
+    /** Rumbo que se quiere arriba, para que el mapa gire contigo. null: el norte */
+    giro: Double? = null,
     fitTo: List<TrackPt>? = null,
     follow: Boolean = false,
     showCompass: Boolean = false,
@@ -203,14 +212,19 @@ fun OsmMap(
     @Suppress("NAME_SHADOWING")
     val layer = if (!online && !(layer == MapLayer.IGN_ORTO && OfflineMaps.hayFotos)) MapLayer.IGN else layer
     val useGoogle = layer.isGoogle && GoogleMaps.available(context)
-    val yo = if (myLat != null && myLon != null) Marca.Posicion(PositionBlue.toArgb(), rumbo?.let { (it / 10).toInt() * 10 }) else null
+    // El mapa no baila con cada temblor del GPS: solo gira cuando el rumbo cambia de verdad
+    val girado = remember { doubleArrayOf(Double.NaN) }
+    val g = giro?.let { q -> val a = girado[0]; if (a.isNaN() || Math.abs((q - a + 540).mod(360.0) - 180) > 10) q else a }
+    girado[0] = g ?: Double.NaN
+    // La flecha se dibuja derecha respecto a la pantalla: con el mapa girado hay que descontar el giro
+    val yo = if (myLat != null && myLon != null) Marca.Posicion(PositionBlue.toArgb(), rumbo?.let { (((it - (g ?: 0.0)).mod(360.0)) / 10).toInt() * 10 }) else null
     Box(modifier.clipToBounds()) {
         if (useGoogle) GoogleMapView(
-            Modifier.matchParentSize(), layer.googleType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
+            Modifier.matchParentSize(), layer.googleType, lines, pins, myLat, myLon, yo, g, fitTo, follow, showCompass, interactivo,
             initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion,
         ) else {
             OsmdroidMap(
-                Modifier.matchParentSize(), layer, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
+                Modifier.matchParentSize(), layer, lines, pins, myLat, myLon, yo, g, fitTo, follow, showCompass, interactivo,
                 initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion, if (interactivo) MapPrefs.encima else emptySet(),
             )
             val extras = if (interactivo) MapPrefs.encima else emptySet()
@@ -230,7 +244,7 @@ private val NOCHE = android.graphics.ColorMatrixColorFilter(android.graphics.Col
 
 @Composable
 private fun OsmdroidMap(
-    modifier: Modifier, layer: MapLayer, lines: List<MapLine>, pins: List<MapPin>, myLat: Double?, myLon: Double?, yo: Marca?,
+    modifier: Modifier, layer: MapLayer, lines: List<MapLine>, pins: List<MapPin>, myLat: Double?, myLon: Double?, yo: Marca?, giro: Double?,
     fitTo: List<TrackPt>?, follow: Boolean, showCompass: Boolean, interactivo: Boolean,
     initialCenter: GeoPoint, initialZoom: Double, onMapMoved: ((BoundingBox, Double) -> Unit)?, onArrastre: (() -> Unit)?,
     onToque: ((Double, Double) -> Unit)?, onPulsacion: ((Double, Double) -> Unit)?, extras: Set<Encima>,
@@ -288,7 +302,7 @@ private fun OsmdroidMap(
 
     if (interactivo) DisposableEffect(map) {
         val zIn: () -> Unit = { map.controller.zoomIn() }
-        MapZoom.attach(zIn, { map.controller.zoomOut() }) { f ->
+        MapZoom.attach(zIn, { map.controller.zoomOut() }, { map.mapOrientation = 0f; MapZoom.giro = 0f }) { f ->
             val d = map.resources.displayMetrics.density
             f((map.width / d).toDouble(), (map.height / d).toDouble())?.let { v -> map.controller.animateTo(GeoPoint(v.lat, v.lon), v.zoom.coerceIn(map.minZoomLevel, map.maxZoomLevel), 550L) }
         }
@@ -324,10 +338,17 @@ private fun OsmdroidMap(
             state.lineas(m, lines)
             state.marcadores(m, pins)
             state.yo(m, myLat, myLon, yo)
-            if (follow && myLat != null && myLon != null && state.centrado != (myLat to myLon)) {
+            val gira = giro != state.giro
+            if (gira) state.giro = giro
+            if (interactivo) { val x = (giro ?: 0.0).toFloat(); if (MapZoom.giro != x) MapZoom.giro = x }
+            val arriba = -(giro ?: 0.0).toFloat()
+            if (follow && myLat != null && myLon != null && (gira || state.centrado != (myLat to myLon))) {
                 state.centrado = myLat to myLon
-                m.controller.animateTo(GeoPoint(myLat, myLon))
-            } else if (!follow) state.centrado = null
+                if (gira) m.controller.animateTo(GeoPoint(myLat, myLon), m.zoomLevelDouble, 500L, arriba) else m.controller.animateTo(GeoPoint(myLat, myLon))
+            } else {
+                if (gira) m.mapOrientation = arriba
+                if (!follow) state.centrado = null
+            }
 
             if (showCompass && state.compass == null) {
                 val c = CompassOverlay(m.context, InternalCompassOrientationProvider(m.context), m)
@@ -355,6 +376,7 @@ private class MapState {
     var fittedTo: List<TrackPt>? = null
     var compass: CompassOverlay? = null
     var centrado: Pair<Double, Double>? = null
+    var giro: Double? = null
 
     private class Linea(var puntos: List<TrackPt>, val color: Int, val ancho: Float, val discontinua: Boolean, val tonoBorde: Int, val borde: Polyline, val linea: Polyline)
     private val pintadas = ArrayList<Linea>()
@@ -492,9 +514,14 @@ fun BotonMapa(icono: ImageVector, descripcion: String, modifier: Modifier = Modi
 
 /** Botón de capas (menú para elegir el mapa; la elección vale para todas las pantallas) y botones de zoom. */
 @Composable
-fun LayerPicker(modifier: Modifier = Modifier, conZoom: Boolean = true) {
+fun LayerPicker(modifier: Modifier = Modifier, conZoom: Boolean = true, onNorte: () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Con el mapa girado sale la brújula, para poder volver a poner el norte arriba
+        val giro = MapZoom.giro
+        if (giro > 1f && giro < 359f) Surface(
+            onClick = { onNorte(); MapZoom.norte?.invoke() }, modifier = Modifier.size(46.dp), shape = CircleShape, shadowElevation = 3.dp, color = MaterialTheme.colorScheme.surface, contentColor = Granada,
+        ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.North, "Poner el norte arriba", Modifier.size(23.dp).rotate(-giro)) } }
         Box {
             BotonMapa(Icons.Filled.Layers, "Elegir mapa (ahora: ${MapPrefs.layer.label})") { open = true }
             if (open) HojaCapas { open = false }

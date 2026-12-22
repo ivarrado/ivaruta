@@ -27,6 +27,7 @@ import com.iparsan.maprog.data.toPt
 import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.ui.components.*
 import com.iparsan.maprog.ui.theme.cifra
+import com.iparsan.maprog.util.Activity
 import com.iparsan.maprog.util.Fmt
 import com.iparsan.maprog.util.TrackMath
 import com.iparsan.maprog.util.TrackPt
@@ -62,9 +63,8 @@ object Resumen {
         l.maxByOrNull { it.maxEleM }?.takeIf { it.maxEleM > 0 }?.let { add(Marcaje("El punto más alto", Fmt.m(it.maxEleM), it)) }
         l.maxByOrNull { it.movingTimeS }?.takeIf { it.movingTimeS > 0 }?.let { add(Marcaje("Más tiempo en marcha", Fmt.tiempo(it.movingTimeS), it)) }
         // El ritmo solo se compara a pie y en rutas de más de 3 km
-        l.filter { it.activity in A_PIE && it.distanceM > 3000 && it.movingTimeS > 600 }.minByOrNull { it.movingTimeS / it.distanceM }?.let { t -> Fmt.ritmo(t.movingTimeS, t.distanceM)?.let { add(Marcaje("El mejor ritmo a pie", it, t)) } }
+        l.filter { it.activity in Activity.A_PIE && it.distanceM > 3000 && it.movingTimeS > 600 }.minByOrNull { it.movingTimeS / it.distanceM }?.let { t -> Fmt.ritmo(t.movingTimeS, t.distanceM)?.let { add(Marcaje("El mejor ritmo a pie", it, t)) } }
     }
-    private val A_PIE = setOf("hiking", "trekking", "running", "trail_running", "walking", "mountaineering", "snowshoe")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +74,7 @@ fun StatsScreen(onBack: () -> Unit, onOpenLocal: (Long) -> Unit) {
     val todas by repo.trails.myTrails().collectAsState(initial = emptyList())
     val aj by Ajustes.estado.collectAsStateWithLifecycle()
     val semanas = remember(todas) { Resumen.semanas(todas) }; val marcas = remember(todas) { Resumen.marcas(todas) }; val racha = remember(todas) { Resumen.racha(todas) }
-    val calor by produceState(emptyList<List<TrackPt>>(), todas) { value = todas.take(300).map { t -> TrackMath.simplify(repo.trails.points(t.id).map { it.toPt() }, 12.0) }.filter { it.size > 1 } }
+    val calor by produceState(emptyList<List<TrackPt>>(), todas) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { todas.take(300).map { t -> TrackMath.simplify(repo.trails.points(t.id).map { it.toPt() }, 12.0) }.filter { it.size > 1 } } }
     var meta by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopAppBar({ Text("Tus números", style = MaterialTheme.typography.headlineSmall) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") } })

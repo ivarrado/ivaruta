@@ -80,7 +80,7 @@ fun Emergencia(lat: Double?, lon: Double?, altitud: Double?, precision: Float?, 
                 val texto = "Mi posición: ${Coordenadas.decimales(lat, lon)}" + (altitud?.let { " (${it.toInt()} m de altitud)" } ?: "") +
                     "\nhttps://www.google.com/maps?q=${Coordenadas.decimales(lat, lon).replace(" ", "")}"
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), "Enviar mi posición")) }, Modifier.weight(1f).height(50.dp)) {
+                    FilledTonalButton(onClick = { runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), "Enviar mi posición")) } }, Modifier.weight(1f).height(50.dp)) {
                         Icon(Icons.Filled.Share, null, Modifier.size(19.dp)); Text("Enviar", Modifier.padding(start = 8.dp))
                     }
                     FilledTonalButton(onClick = {
@@ -134,12 +134,13 @@ fun NuevoPunto(onCerrar: () -> Unit, onGuardar: (Wpt) -> Unit) {
 
 /** Resumen de la grabación y datos para guardarla. A pantalla completa: hay que ver bien lo que se guarda. */
 @Composable
-fun GuardarRuta(rec: RecState, onSeguir: () -> Unit, onDescartar: () -> Unit, onGuardar: (String, String, Int, Boolean) -> Unit) {
+fun GuardarRuta(rec: RecState, guardando: Boolean, onSeguir: () -> Unit, onDescartar: () -> Unit, onGuardar: (String, String, Int, Boolean) -> Unit) {
     val act = Activity.of(rec.activity)
     val conCuenta = Social.enabled && Social.currentUserId() != null
     var nombre by rememberSaveable { mutableStateOf(rec.follow?.takeIf { it.trailId > 0 }?.let { Nombres.de(it.name).titulo } ?: "${act.label} del ${Fmt.date(rec.startedAt)}") }
     var desc by rememberSaveable { mutableStateOf("") }
-    var dificultad by rememberSaveable { mutableIntStateOf(2) }
+    // De entrada, la que sale de los kilómetros y la subida, con la misma cuenta que los senderos oficiales
+    var dificultad by rememberSaveable { mutableIntStateOf(Tiempo.dificultad(rec.stats.distanceM, rec.stats.elevGainM)) }
     var publica by rememberSaveable { mutableStateOf(false) }
     var descartar by remember { mutableStateOf(false) }
     val corta = rec.points.size < 2
@@ -172,12 +173,12 @@ fun GuardarRuta(rec: RecState, onSeguir: () -> Unit, onDescartar: () -> Unit, on
                             if (!conCuenta) "Inicia sesión en Perfil para publicar" else if (oculto > 0) "Se ocultan los primeros y últimos $oculto m, y las horas" else "Se publica el recorrido entero, sin las horas", conCuenta) { publica = true }
                     }
                     Spacer(Modifier.height(20.dp))
-                    if (!corta) BotonPrincipal(onClick = { onGuardar(nombre.ifBlank { "Mi ruta" }.trim(), desc.trim(), dificultad, publica) }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) {
-                        Text(if (publica) "Guardar y publicar" else "Guardar", style = MaterialTheme.typography.titleMedium)
+                    if (!corta) BotonPrincipal(onClick = { onGuardar(nombre.ifBlank { "Mi ruta" }.trim(), desc.trim(), dificultad, publica) }, Modifier.fillMaxWidth().height(56.dp), enabled = !guardando, shape = RoundedCornerShape(16.dp)) {
+                        Text(if (guardando) "Guardando" else if (publica) "Guardar y publicar" else "Guardar", style = MaterialTheme.typography.titleMedium)
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = onSeguir) { Text("Seguir grabando") }
-                        TextButton(onClick = { descartar = true }) { Text("Descartar", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { descartar = true }, enabled = !guardando) { Text("Descartar", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }

@@ -25,7 +25,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -72,7 +74,8 @@ fun ProfileScreen(
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
     val scope = rememberCoroutineScope()
-    var userId by remember { mutableStateOf(Social.currentUserId()) }
+    val cuenta by Social.cuenta.collectAsState(initial = Social.cuentaAhora())
+    val userId = cuenta.id
     var profile by remember { mutableStateOf<Profile?>(null) }
     var siguiendo by remember { mutableStateOf<List<Profile>>(emptyList()) }
     var seguidores by remember { mutableIntStateOf(0) }
@@ -86,13 +89,15 @@ fun ProfileScreen(
     val guardadas by repo.trails.savedTrails().collectAsState(initial = emptyList())
     val listas by repo.lists.lists().collectAsState(initial = emptyList())
 
-    val importador = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            try { onOpenLocal(repo.importGpx(uri)) } catch (e: Exception) { Toast.makeText(ctx, "No se ha podido importar: ${e.message}", Toast.LENGTH_LONG).show() }
+    val importador = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            val (ids, aviso) = com.iparsan.maprog.ui.importaVarios(repo, uris)
+            Toast.makeText(ctx, aviso, Toast.LENGTH_LONG).show()
+            if (ids.size == 1) onOpenLocal(ids[0]) else if (ids.isNotEmpty()) tab = 0
         }
     }
     LaunchedEffect(userId) {
-        val uid = userId ?: return@LaunchedEffect
+        val uid = userId ?: run { profile = null; siguiendo = emptyList(); seguidores = 0; return@LaunchedEffect }
         runCatching {
             profile = Social.profile(uid)
             siguiendo = Social.profiles(Social.following(uid))
@@ -125,7 +130,10 @@ fun ProfileScreen(
                 }
             }
         }
-        if (Social.enabled && userId == null) item {
+        if (cuenta.sinRed) item {
+            Text("Tu cuenta sigue aquí. Se conectará cuando haya cobertura.", Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (Social.enabled && cuenta.lista && !cuenta.sinRed && userId == null) item {
             Surface({ entrar = true }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -168,7 +176,7 @@ fun ProfileScreen(
         }
     }
 
-    if (entrar) Acceso({ entrar = false }) { userId = Social.currentUserId(); entrar = false }
+    if (entrar) Acceso({ entrar = false }) { entrar = false }
     if (importar) HojaImportar({ importar = false }, { importar = false; importador.launch(arrayOf("*/*")) }, { importar = false; onImportarWeb() })
     if (editarBio) {
         var bio by remember { mutableStateOf(profile?.bio ?: "") }
@@ -239,7 +247,7 @@ private fun HojaImportar(onCerrar: () -> Unit, onArchivo: () -> Unit, onEnlace: 
     Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
         Text("Importar una ruta", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineMedium)
         for ((ic, t, f) in listOf(
-            Triple(Icons.Filled.FileOpen, "Desde un archivo GPX" to "El formato de casi todas las apps y relojes", onArchivo),
+            Triple(Icons.Filled.FileOpen, "Desde archivos GPX" to "Uno, varios a la vez o un ZIP con todas tus rutas", onArchivo),
             Triple(Icons.Filled.Link, "Desde el enlace de una web" to "Abres la página de la ruta y descargas su GPX con tu cuenta", onEnlace),
         )) Row(Modifier.fillMaxWidth().clickable(onClick = f).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(ic, null, tint = MaterialTheme.colorScheme.primary)
@@ -274,8 +282,8 @@ private fun Acceso(onCerrar: () -> Unit, onDentro: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (nueva) "Crear cuenta" else "Entrar", style = MaterialTheme.typography.headlineMedium)
             if (nueva) OutlinedTextField(usuario, { t -> usuario = t.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it in "._" }.take(26) }, Modifier.fillMaxWidth(), label = { Text("Nombre de usuario") }, supportingText = { Text("Es lo que verán los demás. Mejor que no sea tu nombre completo.") }, singleLine = true)
-            OutlinedTextField(email, { email = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Correo") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-            OutlinedTextField(clave, { clave = it }, Modifier.fillMaxWidth(), label = { Text("Contraseña") }, supportingText = if (nueva) { { Text("Al menos 8 caracteres") } } else null, singleLine = true,
+            OutlinedTextField(email, { email = it.trim() }, Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress }, label = { Text("Correo") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            OutlinedTextField(clave, { clave = it }, Modifier.fillMaxWidth().semantics { contentType = if (nueva) ContentType.NewPassword else ContentType.Password }, label = { Text("Contraseña") }, supportingText = if (nueva) { { Text("Al menos 8 caracteres") } } else null, singleLine = true,
                 visualTransformation = if (ver) VisualTransformation.None else PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = { IconButton({ ver = !ver }) { Icon(if (ver) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (ver) "Ocultar contraseña" else "Ver contraseña") } })
             fallo?.let { Text(it, color = MaterialTheme.colorScheme.error) }

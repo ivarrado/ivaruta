@@ -8,9 +8,10 @@ import java.util.Locale
 /** Lectura y escritura de archivos GPX 1.1 (el formato estándar de las apps de rutas y los GPS). */
 object Gpx {
 
-    data class Parsed(val name: String?, val description: String?, val points: List<TrackPt>, val waypoints: List<Wpt>)
+    data class Parsed(val name: String?, val description: String?, val points: List<TrackPt>, val waypoints: List<Wpt>, val activity: String? = null)
 
-    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** Los caracteres de control no pueden ir en un XML: con uno solo, ninguna app abre el archivo. */
+    private fun esc(s: String) = s.filter { it >= ' ' || it == '\n' || it == '\t' }.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     fun write(name: String, description: String, activity: String, points: List<TrackPt>, waypoints: List<Wpt>): String {
         val sb = StringBuilder()
@@ -50,15 +51,17 @@ object Gpx {
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
         parser.setInput(input, null)
 
-        val points = mutableListOf<TrackPt>()
+        /** Muchas apps guardan la ruta dos veces, como «track» y como «ruta» de pocos puntos: si están las dos, vale el track. */
+        class Linea { val p = ArrayList<TrackPt>(); var primeraEle = -1 /* índice del primer punto con altura */ }
+        val track = Linea(); val plan = Linea()
         val wpts = mutableListOf<Wpt>()
+        var tipo: String? = null
         var name: String? = null
         var desc: String? = null
 
         var curTag: String? = null
         var inPoint: String? = null
-        var lat = 0.0; var lon = 0.0; var ele = 0.0; var conEle = false; var time = 0L
-        var primeraEle = -1 // índice del primer punto con altura
+        var lat = 0.0; var lon = 0.0; var ele = 0.0; var conEle = false; var time = 0L; var sitio = false
         var pName = ""; var pDesc = ""; var pType = "generic"
         val stack = ArrayDeque<String>()
 
@@ -71,8 +74,10 @@ object Gpx {
                     curTag = tag
                     if (tag == "trkpt" || tag == "rtept" || tag == "wpt") {
                         inPoint = tag
-                        lat = parser.getAttributeValue(null, "lat")?.toDoubleOrNull() ?: 0.0
-                        lon = parser.getAttributeValue(null, "lon")?.toDoubleOrNull() ?: 0.0
+                        val la = parser.getAttributeValue(null, "lat")?.trim()?.toDoubleOrNull(); val lo = parser.getAttributeValue(null, "lon")?.trim()?.toDoubleOrNull()
+                        // Un punto sin coordenadas, o en el cero-cero del golfo de Guinea, es un fallo del aparato que lo grabó
+                        sitio = la != null && lo != null && la in -90.0..90.0 && lo in -180.0..180.0 && (la != 0.0 || lo != 0.0)
+                        lat = la ?: 0.0; lon = lo ?: 0.0
                         ele = 0.0; conEle = false; time = 0L; pName = ""; pDesc = ""; pType = "generic"
                     }
                 }
@@ -88,19 +93,21 @@ object Gpx {
                             inPoint == "wpt" && curTag == "type" -> pType = text.trim().lowercase()
                             inPoint == null && curTag == "name" && name == null && (parent == "metadata" || parent == "trk" || parent == "rte") -> name = text.trim()
                             inPoint == null && curTag == "desc" && desc == null -> desc = text.trim()
+                            inPoint == null && curTag == "type" && tipo == null && (parent == "trk" || parent == "rte") -> tipo = Activity.deGpx(text)
                         }
                     }
                 }
                 XmlPullParser.END_TAG -> {
                     val tag = parser.name.substringAfter(':')
                     if (tag == inPoint) {
-                        if (tag == "wpt") {
+                        if (!sitio) { /* se descarta */ } else if (tag == "wpt") {
                             val known = WaypointTypes.all.any { it.first == pType }
                             wpts.add(Wpt(lat, lon, ele, pName.ifBlank { "Punto" }, if (known) pType else "generic", pDesc))
                         } else {
                             // Un punto sin altura hereda la anterior: con un 0 saldría un desnivel de miles de metros
-                            if (conEle && primeraEle < 0) primeraEle = points.size
-                            points.add(TrackPt(lat, lon, if (conEle) ele else points.lastOrNull()?.ele ?: 0.0, time))
+                            val l = if (tag == "trkpt") track else plan
+                            if (conEle && l.primeraEle < 0) l.primeraEle = l.p.size
+                            l.p.add(TrackPt(lat, lon, if (conEle) ele else l.p.lastOrNull()?.ele ?: 0.0, time))
                         }
                         inPoint = null
                     }
@@ -110,7 +117,8 @@ object Gpx {
             }
             event = parser.next()
         }
-        if (primeraEle > 0) for (i in 0 until primeraEle) points[i] = points[i].copy(ele = points[primeraEle].ele)
-        return Parsed(name, desc, points, wpts)
+        val l = if (track.p.size >= 2) track else plan
+        if (l.primeraEle > 0) for (i in 0 until l.primeraEle) l.p[i] = l.p[i].copy(ele = l.p[l.primeraEle].ele)
+        return Parsed(name, desc, l.p, wpts, tipo)
     }
 }

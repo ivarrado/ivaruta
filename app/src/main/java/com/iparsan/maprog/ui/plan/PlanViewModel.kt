@@ -14,6 +14,8 @@ import com.iparsan.maprog.util.Tiempo
 import com.iparsan.maprog.util.TrackMath
 import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.TrackStats
+import com.iparsan.maprog.ui.components.Connectivity
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -40,6 +42,8 @@ class PlanViewModel(private val app: Application) : AndroidViewModel(app) {
     var puedeDeshacer by mutableStateOf(false); private set
     var puedeRehacer by mutableStateOf(false); private set
     private var trabajo: Job? = null
+    /** Todo lo pedido y sin acabar: «Borrar» tiene que pararlo entero, no solo lo último */
+    private val enCola = LinkedHashSet<Job>()
 
     companion object { /** Para las pruebas */ internal var ultimo: PlanViewModel? = null }
     init { if (com.iparsan.maprog.BuildConfig.DEBUG) ultimo = this; viewModelScope.launch { Sitios.prepara(app) } }
@@ -52,19 +56,21 @@ class PlanViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun deshace() { if (trabajando) return; atras.removeLastOrNull()?.let { delante.addLast(plano); pon(it, false); puedeRehacer = true } }
     fun rehace() { if (trabajando) return; delante.removeLastOrNull()?.let { atras.addLast(plano); pon(it, false); puedeDeshacer = true } }
-    fun vacia() { trabajo?.cancel(); trabajando = false; if (!plano.vacio) pon(Plano()) }
+    fun vacia() { enCola.toList().forEach { it.cancel() }; enCola.clear(); trabajo = null; trabajando = false; aviso = null; if (!plano.vacio) pon(Plano()) }
 
     /** Un cálculo cada vez: si se toca otra vez mientras tanto, se espera a que acabe el anterior. */
     private fun calcula(f: suspend () -> Unit) {
         val previo = trabajo
-        trabajo = viewModelScope.launch {
+        val j = viewModelScope.launch(start = CoroutineStart.LAZY) {
             previo?.join(); trabajando = true; aviso = null
             try { f() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Rutero.SinCamino) { aviso = e.message }
-            catch (e: Exception) { aviso = "Para seguir los caminos hace falta conexión. En línea recta funciona sin ella." }
-            finally { trabajando = false }
+            catch (e: Exception) { aviso = if (Connectivity.online.value) "El servidor de caminos no responde. Prueba dentro de un rato o traza en línea recta." else "Para seguir los caminos hace falta conexión. En línea recta funciona sin ella." }
+            finally { if (enCola.size <= 1) trabajando = false }
         }
+        enCola += j; j.invokeOnCompletion { viewModelScope.launch { enCola -= j } }
+        trabajo = j; j.start()
     }
 
     private suspend fun une(a: TrackPt, b: TrackPt, m: Modo): Tramo {

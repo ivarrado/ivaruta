@@ -19,14 +19,14 @@ object Ubicacion {
 
     fun encendida(ctx: Context): Boolean = androidx.core.location.LocationManagerCompat.isLocationEnabled(ctx.getSystemService(LocationManager::class.java))
 
-    /** La última posición conocida, si es de hace menos de una hora; si no, pide una (como mucho 8 segundos). */
+    /** La última posición conocida, si es de hace menos de diez minutos; si no, pide una (como mucho 8 segundos) y, si no llega, se queda con la vieja. */
     @SuppressLint("MissingPermission")
     suspend fun actual(ctx: Context): Location? {
         if (!alguna(ctx)) return null
         val lm = ctx.getSystemService(LocationManager::class.java) ?: return null
         val proveedores = lm.getProviders(true)
         val ultima = proveedores.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
-        if (ultima != null && System.currentTimeMillis() - ultima.time < 3_600_000) return ultima
+        if (ultima != null && System.currentTimeMillis() - ultima.time < 600_000) return ultima
         val p = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in proveedores } ?: return ultima
         return withTimeoutOrNull(8000) {
             suspendCancellableCoroutine { c ->
@@ -36,7 +36,7 @@ object Ubicacion {
                     override fun onProviderEnabled(provider: String) {}
                     override fun onProviderDisabled(provider: String) {}
                 }
-                try { lm.requestLocationUpdates(p, 0L, 0f, l, Looper.getMainLooper()) } catch (_: Exception) { c.resume(null) }
+                try { lm.requestLocationUpdates(p, 0L, 0f, l, Looper.getMainLooper()) } catch (_: Exception) { if (c.isActive) c.resume(null) }
                 c.invokeOnCancellation { lm.removeUpdates(l) }
             }
         } ?: ultima

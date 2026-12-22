@@ -24,6 +24,8 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 | | Aviso de si da tiempo a volver con luz | |
 | **En la montaña** | Mapas sin conexión de una ruta o de una zona: foto aérea y topográfico del IGN | Teselas guardadas en el móvil |
 | | Grabación con la pantalla apagada, a prueba de cierres | Servicio en primer plano y diario en disco |
+| | Avisos por despistes: andar con la grabación en pausa, volver en coche sin pararla o quedarse con poca batería | |
+| | Mapa que gira hacia donde andas y el siguiente giro en pantalla | |
 | | Aviso al salirse de la ruta: vibración, voz y notificación, a la distancia que se elija (15 a 200 m) | Distancia al trazado, no a sus puntos |
 | | Voz en cada giro, en cada kilómetro y en cada punto de interés | |
 | | Compartir por dónde vas con un enlace que caduca | Funciones de Postgres y [una página web](docs/vivo) |
@@ -31,6 +33,7 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 | | Botón de emergencia con las coordenadas y el 112 | |
 | **Después** | Parciales por kilómetro, marcas personales, metas, semanas y mapa de todo lo andado | |
 | | Editor: recortar, partir, unir, invertir y limpiar saltos del GPS | |
+| | Copia de todas las rutas en un ZIP de archivos GPX, que se puede volver a importar | |
 | | Publicar ocultando el principio, el final y las horas; comentar, valorar y decir cómo está el camino | Supabase, con reglas de acceso por fila |
 
 Capas de mapa: foto aérea con caminos y nombres (la de serie), topográfico del IGN, OpenTopoMap, OpenStreetMap y Google Maps. Encima se pueden poner los senderos señalizados, las rutas de BTT y de bici y las zonas de mucha pendiente.
@@ -59,6 +62,7 @@ Algunas decisiones:
 - **El desnivel** solo cuenta cambios de más de 4 m. Sumando cada variación del GPS saldría el doble.
 - **La grabación** se escribe en disco punto a punto. Si Android cierra la app, se recupera al abrirla.
 - **La posición** solo sale del móvil si se comparte en directo. Para buscar rutas cerca se redondea a un kilómetro.
+- **El APK** pasa por R8, que quita lo que no se usa: ocupa un tercio que sin él. No cambia los nombres del código, para que los errores se entiendan.
 - **La clave de Supabase** del repositorio es la pública. Lo que puede hacer cada persona lo deciden las reglas de la base de datos, que se prueban en `supabase/tests`.
 
 ## Compilar

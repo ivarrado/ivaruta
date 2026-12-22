@@ -7,6 +7,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
@@ -14,6 +15,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -264,10 +269,25 @@ object Social {
     // ---------- Cuenta ----------
 
     fun currentUserId(): String? = client?.auth?.currentUserOrNull()?.id
+
+    /** [sinRed]: hay una sesión guardada, pero no se ha podido renovar por falta de conexión. No es lo mismo que no tener cuenta. */
+    data class Cuenta(val id: String? = null, val lista: Boolean = false, val sinRed: Boolean = false)
+    fun cuentaAhora(): Cuenta = de(client?.auth?.sessionStatus?.value)
+    /** La sesión se lee del disco un momento después de abrir la app: las pantallas tienen que estar atentas, no preguntar una vez. */
+    val cuenta: Flow<Cuenta> get() = client?.auth?.sessionStatus?.map { de(it) }?.distinctUntilChanged() ?: flowOf(Cuenta(lista = true))
+    private fun de(s: SessionStatus?) = when (s) {
+        is SessionStatus.Authenticated -> Cuenta(currentUserId() ?: s.session.user?.id, true)
+        is SessionStatus.RefreshFailure -> Cuenta(null, true, true)
+        is SessionStatus.NotAuthenticated, null -> Cuenta(null, true)
+        SessionStatus.Initializing -> Cuenta()
+    }
+
     /** Mensaje para el usuario a partir de un error de red o del servidor. */
     fun explica(e: Throwable): String {
         val m = e.message.orEmpty()
         return when {
+            // Los avisos propios ya están escritos para quien usa la app
+            e is IllegalStateException && AVISOS.any { m.startsWith(it) } -> m
             e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
                 "Unable to resolve host" in m || "timeout" in m.lowercase() || "HTTP request to" in m -> "No hay conexión con el servidor. Comprueba tu cobertura y vuelve a intentarlo."
             "PGRST202" in m || "PGRST204" in m || "PGRST205" in m || "Could not find" in m -> "Esta función todavía no está disponible. Si te corre prisa, escríbenos a yo@ivarrado.me."
@@ -279,6 +299,8 @@ object Social {
             else -> "Ha fallado algo. Vuelve a intentarlo dentro de un momento.".also { android.util.Log.w("Ivaruta", e) }
         }
     }
+
+    private val AVISOS = listOf("Inicia sesión", "Esta ruta ya no está", "La ruta es demasiado corta", "No se puede leer la foto", "La parte social")
 
     fun currentEmail(): String? = client?.auth?.currentUserOrNull()?.email
 
@@ -352,8 +374,8 @@ object Social {
 
     // ---------- Explora ----------
 
-    /** Una página de resultados. [quedan]: hay más rutas detrás. */
-    data class Pagina(val rutas: List<RemoteTrail>, val quedan: Boolean)
+    /** Una página de resultados. [quedan]: hay más rutas detrás; [siguiente]: por dónde seguir pidiendo. */
+    data class Pagina(val rutas: List<RemoteTrail>, val quedan: Boolean, val siguiente: Int = 0)
 
     const val POR_PAGINA = 40
 
@@ -364,7 +386,7 @@ object Social {
         if (followed != null && followed.isEmpty()) return Pagina(emptyList(), false)
         // Por cercanía ordena el móvil: se pide la zona entera de una vez
         val porCercania = q.near != null && q.sort == Sort.NEAREST
-        val list = c().from("trail_feed").select {
+        val crudas = c().from("trail_feed").select {
             // Todo va dentro de un único «and»: fuera de él, la librería solo envía la primera condición de cada
             // columna. «latitud >= a» y «latitud <= b» se quedaba en la primera, y «Cerca de», el mapa y los
             // filtros con mínimo y máximo devolvían rutas de toda España.
@@ -417,13 +439,14 @@ object Social {
             // Desempate fijo: sin él, al pedir la página siguiente se repetían o faltaban rutas
             order("id", Order.ASCENDING)
             if (porCercania) limit(1000) else range(desde.toLong(), desde.toLong() + cuantas) // una de más, para saber si quedan
-        }.decodeList<RemoteTrail>().filter { it.userId == null || it.userId !in bloqueados }
-        val p = q.near ?: return Pagina(list.take(cuantas), list.size > cuantas)
-        // Con «Cerca de», se quitan las esquinas de la caja
-        val dentro = list.filter { distKm(p.lat, p.lon, it.startLat, it.startLon) <= q.radiusKm }
-        if (!porCercania) return Pagina(dentro.take(cuantas), list.size > cuantas)
-        val orden = dentro.sortedBy { distKm(p.lat, p.lon, it.startLat, it.startLon) }
-        return Pagina(orden.drop(desde).take(cuantas), orden.size > desde + cuantas)
+        }.decodeList<RemoteTrail>()
+        // Se quitan las de gente bloqueada y, con «Cerca de», las esquinas de la caja. Se cuenta antes de quitarlas:
+        // contando después, con alguien bloqueado la lista se acababa a la primera página
+        val p = q.near
+        fun vale(t: RemoteTrail) = (t.userId == null || t.userId !in bloqueados) && (p == null || distKm(p.lat, p.lon, t.startLat, t.startLon) <= q.radiusKm)
+        if (!porCercania) return Pagina(crudas.take(cuantas).filter(::vale), crudas.size > cuantas, desde + minOf(crudas.size, cuantas))
+        val orden = crudas.filter(::vale).sortedBy { distKm(p!!.lat, p.lon, it.startLat, it.startLon) }
+        return Pagina(orden.drop(desde).take(cuantas), orden.size > desde + cuantas, desde + cuantas)
     }
 
     /** Las rutas que empiezan más cerca de ti, ampliando el radio hasta reunir unas cuantas. */
@@ -484,7 +507,16 @@ object Social {
         c().from("trails").update(TrailUpdate(name, description, activity, difficulty)) { filter { eq("id", id) } }
     }
 
-    suspend fun deleteTrail(id: String) { c().from("trails").delete { filter { eq("id", id) } } }
+    /** Borra una ruta tuya de la comunidad y, con ella, las fotos que se subieron con ella. */
+    suspend fun deleteTrail(id: String) {
+        val uid = currentUserId() ?: error("Inicia sesión para borrarla de la comunidad")
+        val fotos = runCatching { geometry(id)?.waypoints.orEmpty().mapNotNull { rutaDeFoto(it.photo, uid) } }.getOrDefault(emptyList())
+        c().from("trails").delete { filter { eq("id", id) } }
+        if (fotos.isNotEmpty()) runCatching { c().storage.from("photos").delete(fotos) }
+    }
+
+    /** «…/public/photos/<usuario>/<archivo>» → «<usuario>/<archivo>», solo si es una foto de [uid]. */
+    internal fun rutaDeFoto(url: String?, uid: String): String? = url?.substringAfter("/storage/v1/object/public/photos/", "")?.substringBefore('?')?.takeIf { it.startsWith("$uid/") }
 
     // ---------- Comunidad ----------
 

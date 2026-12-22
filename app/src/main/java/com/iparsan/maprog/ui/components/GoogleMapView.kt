@@ -20,6 +20,8 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.MapColorScheme
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
@@ -28,6 +30,7 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.RoundCap
 import com.iparsan.maprog.BuildConfig
+import com.iparsan.maprog.ui.theme.esOscuro
 import com.iparsan.maprog.util.TrackPt
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -59,6 +62,7 @@ internal fun GoogleMapView(
     myLat: Double?,
     myLon: Double?,
     yo: Marca?,
+    giro: Double?,
     fitTo: List<TrackPt>?,
     follow: Boolean,
     showCompass: Boolean,
@@ -75,7 +79,7 @@ internal fun GoogleMapView(
     val holder = remember { GoogleHolder() }
     val mapView = remember { MapView(context).apply { onCreate(null) } }
 
-    val params = GoogleParams(mapType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, onMapMoved, onArrastre, onToque, onPulsacion)
+    val params = GoogleParams(mapType, esOscuro(), lines, pins, myLat, myLon, yo, giro, fitTo, follow, showCompass, onMapMoved, onArrastre, onToque, onPulsacion)
 
     DisposableEffect(lifecycle) {
         // Al añadirse, el observador recibe ON_START/ON_RESUME si la pantalla ya está activa
@@ -110,7 +114,10 @@ internal fun GoogleMapView(
                 g.uiSettings.isZoomControlsEnabled = false
                 if (interactivo) {
                     holder.zoomIn = { g.animateCamera(CameraUpdateFactory.zoomIn()) }
-                    MapZoom.attach(holder.zoomIn!!, { g.animateCamera(CameraUpdateFactory.zoomOut()) }) { f ->
+                    val alNorte: () -> Unit = { g.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.builder(g.cameraPosition).bearing(0f).tilt(0f).build())) }
+                    // Este mapa se puede girar con dos dedos: la brújula de los botones dice cuánto y lo endereza
+                    g.setOnCameraMoveListener { if (MapZoom.zoomIn === holder.zoomIn) MapZoom.giro = g.cameraPosition.bearing }
+                    MapZoom.attach(holder.zoomIn!!, { g.animateCamera(CameraUpdateFactory.zoomOut()) }, alNorte) { f ->
                         val d = mapView.resources.displayMetrics.density
                         f((mapView.width / d).toDouble(), (mapView.height / d).toDouble())?.let { v -> g.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.lat, v.lon), v.zoom.toFloat()), 550, null) }
                     }
@@ -144,11 +151,13 @@ internal fun GoogleMapView(
 
 private data class GoogleParams(
     val mapType: Int,
+    val oscuro: Boolean,
     val lines: List<MapLine>,
     val pins: List<MapPin>,
     val myLat: Double?,
     val myLon: Double?,
     val yo: Marca?,
+    val giro: Double?,
     val fitTo: List<TrackPt>?,
     val follow: Boolean,
     val showCompass: Boolean,
@@ -170,6 +179,8 @@ private class GoogleHolder {
     fun pinDe(m: com.google.android.gms.maps.model.Marker): MapPin? = marcas.values.firstOrNull { it.first.id == m.id }?.second
     private var aqui: com.google.android.gms.maps.model.Marker? = null
     private var centrado: Pair<Double, Double>? = null
+    private var giro: Double? = null
+    private var oscuro: Boolean? = null
     private val icons = object : LinkedHashMap<Marca, BitmapDescriptor>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<Marca, BitmapDescriptor>?) = size > 200
     }
@@ -182,6 +193,8 @@ private class GoogleHolder {
         val ctx = view.context
 
         if (g.mapType != p.mapType) g.mapType = p.mapType
+        // De noche, el mapa de carreteras también oscuro. Con unos servicios de Google antiguos puede no existir
+        if (oscuro != p.oscuro) { oscuro = p.oscuro; runCatching { g.setMapColorScheme(if (p.oscuro) MapColorScheme.DARK else MapColorScheme.LIGHT) } }
         g.uiSettings.isCompassEnabled = p.showCompass
 
         val dens = ctx.resources.displayMetrics.density
@@ -222,9 +235,15 @@ private class GoogleHolder {
         if (lat != null && lon != null && p.yo != null) {
             val k = aqui ?: g.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("Tú").anchor(0.5f, 0.5f).zIndex(10f).icon(icon(p.yo)))
             k?.position = LatLng(lat, lon); k?.setIcon(icon(p.yo)); aqui = k
+            val gira = giro != p.giro; giro = p.giro
             if (!p.follow) centrado = null
-            else if (centrado != lat to lon) { centrado = lat to lon; g.animateCamera(CameraUpdateFactory.newLatLng(LatLng(lat, lon))) }
-        }
+            else if (gira || centrado != lat to lon) {
+                centrado = lat to lon
+                val c = CameraPosition.builder(g.cameraPosition).target(LatLng(lat, lon))
+                if (gira) c.bearing((p.giro ?: 0.0).toFloat())
+                g.animateCamera(CameraUpdateFactory.newCameraPosition(c.build()))
+            }
+        } else { aqui?.remove(); aqui = null }
 
         val fit = p.fitTo
         if (fit != null && fit.size >= 2 && fittedTo !== fit) {

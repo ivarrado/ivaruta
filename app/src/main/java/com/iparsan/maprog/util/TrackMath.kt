@@ -38,7 +38,7 @@ class Acumulador(private val umbral: Double = 4.0) {
     private var maxE = 0.0
     private var minE = 0.0
     private var ref = 0.0
-    private var moviendo = 0L
+    private var moviendoMs = 0L
 
     /** [nuevoTramo]: el punto llega tras una pausa. El hueco no cuenta como distancia, desnivel ni tiempo en marcha. */
     fun add(p: TrackPt, nuevoTramo: Boolean = false) {
@@ -53,9 +53,10 @@ class Acumulador(private val umbral: Double = 4.0) {
             } else {
                 val d = TrackMath.distance(a, p)
                 dist += d
-                val dt = (p.time - a.time) / 1000
+                // En milésimas: quitando los decimales de cada tramo se perdía hasta un segundo por punto
+                val ms = p.time - a.time
                 // Se considera «en movimiento» si va a más de 0,5 km/h
-                if (dt in 1..600 && d / dt > 0.14) moviendo += dt
+                if (a.time > 0 && ms in 1..600_000 && d / (ms / 1000.0) > 0.14) moviendoMs += ms
                 val diff = p.ele - ref
                 if (diff >= umbral) { sube += diff; ref = p.ele }
                 else if (diff <= -umbral) { baja += -diff; ref = p.ele }
@@ -70,7 +71,7 @@ class Acumulador(private val umbral: Double = 4.0) {
         val b = ultimo ?: a
         val total = if (a.time > 0 && b.time > 0) (b.time - a.time) / 1000 else 0
         val circular = n > 10 && dist > 300 && TrackMath.distance(a, b) < 150
-        return TrackStats(dist, sube, baja, maxE, minE, total, if (moviendo > 0) moviendo else total, circular)
+        return TrackStats(dist, sube, baja, maxE, minE, total, if (moviendoMs > 0) (moviendoMs + 500) / 1000 else total, circular)
     }
 }
 

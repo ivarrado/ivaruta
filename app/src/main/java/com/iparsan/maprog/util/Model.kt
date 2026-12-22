@@ -36,7 +36,27 @@ enum class Activity(val key: String, val label: String) {
     MOTO("moto", "Moto");
 
     companion object {
+        /** En las que tiene sentido hablar de ritmo y en las que nadie va a 40 km/h */
+        val A_PIE = setOf("hiking", "trekking", "running", "trail_running", "walking", "mountaineering", "snowshoe")
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HIKING
+
+        /** La actividad de un GPX de otra app («Hiking», «cycling», «running»…); null si no se reconoce. */
+        fun deGpx(t: String?): String? {
+            val s = t?.trim()?.lowercase()?.replace('-', '_')?.replace(' ', '_') ?: return null
+            return entries.firstOrNull { it.key == s || it.label.lowercase().replace(' ', '_') == s }?.key ?: when {
+                "trail" in s && "run" in s -> "trail_running"
+                "mountain_bik" in s || "mtb" in s -> "mtb"
+                "cycl" in s || "bik" in s || "cicl" in s -> "road_bike"
+                "run" in s || "carrera" in s -> "running"
+                "hik" in s || "sender" in s -> "hiking"
+                "walk" in s || "paseo" in s -> "walking"
+                "mountaineer" in s || "alpin" in s -> "mountaineering"
+                "snowshoe" in s || "raqueta" in s -> "snowshoe"
+                "ski" in s || "esqu" in s -> "ski"
+                "kayak" in s || "canoe" in s || "piragua" in s -> "kayak"
+                else -> null
+            }
+        }
     }
 }
 

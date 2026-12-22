@@ -91,6 +91,8 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
         else permiso.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     LaunchedEffect(Unit) { vm.inicia() }
+    val online by Connectivity.online
+    LaunchedEffect(online) { if (online) { delay(1500); vm.vuelveLaRed() } }
     BackHandler(vm.modoMapa) { if (vm.tarjetas != null) { vm.tarjetas = null; if (vm.query.paso != null) vm.quitaPaso() } else vm.modoMapa = false }
 
     if (!Social.enabled) { SoloLocal(onOpenLocal); return }
@@ -207,6 +209,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
             q.text.isNotEmpty() -> null
             q.nearMe -> "Cerca de ti"
             q.near != null -> "Cerca de ${q.near.name}"
+            q.bbox != null -> "En la zona del mapa"
             activeFilters(q) == 0 && q.sort == Sort.POPULAR && q.bbox == null -> "Rutas por toda España"
             else -> null
         }
@@ -214,6 +217,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp)) {
                 Text(titulo, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
                 if (q.near != null) Text("Rutas que empiezan a menos de ${q.radiusKm} km", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else if (q.bbox != null && q.paso == null) TextButton(onClick = { vm.busca(q.copy(bbox = null)) }, contentPadding = PaddingValues(0.dp)) { Text("Ver las de toda España") }
             }
         }
         if (!q.nearMe && q.near == null && q.text.isEmpty() && !Ubicacion.alguna(ctx)) item {

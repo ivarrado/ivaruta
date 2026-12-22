@@ -51,6 +51,7 @@ object EnVivo {
     }
 
     private fun redondea(v: Double) = Math.round(v * 1e6) / 1e6
+    /** El servidor guarda 6.000 puntos por sesión: sin quitar los que no aportan forma, una jornada larga dejaba de avanzar en el mapa. */
     internal fun paquete(p: List<TrackPt>): JsonArray = buildJsonArray { p.forEach { q -> addJsonArray { add(redondea(q.lat)); add(redondea(q.lon)); add(Math.round(q.ele)); add(q.time / 1000) } } }
 
     /** Lo llama el servicio de grabación cada pocos segundos: manda lo nuevo si ya toca. */
@@ -60,7 +61,7 @@ object EnVivo {
         val bat = ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 1..100 }
         val r = runCatching {
             Social.client!!.postgrest.rpc("vivo_envia", buildJsonObject {
-                put("sesion", v.id); put("puntos", paquete(nuevos)); put("distancia", JsonPrimitive(Math.round(s.stats.distanceM))); put("bateria", JsonPrimitive(bat)); put("en_pausa", s.status == RecStatus.PAUSED)
+                put("sesion", v.id); put("puntos", paquete(TrackMath.simplify(nuevos, 4.0))); put("distancia", JsonPrimitive(Math.round(s.stats.distanceM))); put("bateria", JsonPrimitive(bat)); put("en_pausa", s.status == RecStatus.PAUSED)
             }).decodeAs<Boolean>()
         }
         val n = System.currentTimeMillis()

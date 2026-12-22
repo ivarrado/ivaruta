@@ -11,6 +11,7 @@ import com.iparsan.maprog.util.Horizonte
 import com.iparsan.maprog.util.Panorama
 import com.iparsan.maprog.util.Sitios
 import com.iparsan.maprog.util.Terreno
+import com.iparsan.maprog.util.TrackMath
 import com.iparsan.maprog.util.Ubicacion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,6 +26,7 @@ class CimasViewModel(private val app: Application) : AndroidViewModel(app) {
     /** El sitio desde el que se mira no es donde estás: la brújula del móvil no sirve */
     var elegido by mutableStateOf(false); private set
     private var trabajo: Job? = null
+    private var mirando: Job? = null
 
     fun desdeAqui() {
         elegido = false; trabajo?.cancel()
@@ -33,8 +35,18 @@ class CimasViewModel(private val app: Application) : AndroidViewModel(app) {
             val s = Recorder.state.value
             val p = if (s.lastLat != null && s.active) Triple(s.lastLat!!, s.lastLon!!, s.lastEle.takeIf { s.hayAltitud })
             else Ubicacion.actual(app)?.let { Triple(it.latitude, it.longitude, null) }
-            if (p == null) { paso = null; error = "No se sabe dónde estás. Enciende la ubicación o elige un punto en el mapa."; return@launch }
+            if (p == null) { paso = null; error = if (Ubicacion.alguna(app)) "No se sabe dónde estás. Enciende la ubicación del móvil y vuelve a probar." else "Para saber qué montañas tienes delante hace falta tu ubicación. Solo se usa en el móvil."; if (horizonte != null) horizonte = null; return@launch }
             calcula(p.first, p.second, p.third)
+        }
+    }
+
+    /** Al volver a la pantalla: si te has movido medio kilómetro, lo que se ve ya no es lo mismo. */
+    fun alDia() {
+        val h = horizonte ?: return; if (elegido || trabajo?.isActive == true || mirando?.isActive == true) return
+        mirando = viewModelScope.launch {
+            val s = Recorder.state.value
+            val p = if (s.active && s.lastLat != null && s.lastLon != null) s.lastLat to s.lastLon else Ubicacion.actual(app)?.let { it.latitude to it.longitude } ?: return@launch
+            if (TrackMath.distance(h.lat, h.lon, p.first, p.second) > 500) desdeAqui()
         }
     }
 

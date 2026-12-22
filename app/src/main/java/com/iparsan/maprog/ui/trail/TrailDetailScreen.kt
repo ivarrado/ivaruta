@@ -67,6 +67,9 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
 
+/** Las últimas fichas abiertas: al volver del 3D o de otra pantalla, la ruta sale al momento y donde se dejó. */
+private val abiertas = android.util.LruCache<String, TrailFull>(6)
+
 /** Dirección pública de una ruta: abre la app si está instalada y, si no, su página en ivaruta.app. */
 fun enlaceRuta(remoteId: String) = "https://ivaruta.app/ruta/?id=$remoteId"
 
@@ -80,13 +83,13 @@ fun TrailDetailScreen(
     val repo = MaprogApp.instance.repo
     val scope = rememberCoroutineScope()
 
-    var trail by remember { mutableStateOf<TrailFull?>(null) }
+    val clave = if (localId != null) "l$localId" else "r$remoteId"
+    var trail by remember { mutableStateOf(abiertas.get(clave)) }
     var error by remember { mutableStateOf<String?>(null) }
     var intento by remember { mutableIntStateOf(0) }
     var ocupado by remember { mutableStateOf(false) }
     var comentarios by remember { mutableStateOf<List<Comment>>(emptyList()) }
     var aplaudida by remember { mutableStateOf(false) }
-    var aplausos by remember { mutableIntStateOf(0) }
     var guardadaId by remember { mutableStateOf(localId) }
     var prevision by remember { mutableStateOf<Prevision?>(null) }
     var verListas by remember { mutableStateOf(false) }
@@ -99,6 +102,9 @@ fun TrailDetailScreen(
     var miNota by remember { mutableStateOf<Int?>(null) }
 
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
+    /** Lo que se hace fuera de la pantalla puede fallar (sin sitio, sin conexión): se dice, no se cierra la app. */
+    fun intenta(f: suspend () -> Unit) { scope.launch { try { f() } catch (e: CancellationException) { throw e } catch (e: Exception) { toast(Social.explica(e)) } } }
+    LaunchedEffect(trail) { trail?.let { abiertas.put(clave, it) } }
 
     LaunchedEffect(localId, remoteId, intento) {
         error = null
@@ -112,13 +118,17 @@ fun TrailDetailScreen(
                 else -> null
             }
             if (t == null) { error = "Esta ruta ya no existe o es privada."; return@LaunchedEffect }
-            trail = t; aplausos = t.claps
+            trail = t
+            // Cada cosa por su lado: el tiempo no tiene que esperar a los comentarios
             t.remoteId?.let { rid ->
-                runCatching { comentarios = Social.comments(rid); aplaudida = Social.hasClapped(rid) }
-                runCatching { miNota = Social.miNota(rid) }
+                launch { intentaCalla { comentarios = Social.comments(rid) } }
+                launch { intentaCalla { aplaudida = Social.hasClapped(rid) } }
+                launch { intentaCalla { miNota = Social.miNota(rid) } }
+                // La copia del móvil no sabe qué nota le ha puesto la gente
+                if (t.localId != null) launch { intentaCalla { Social.trail(rid)?.let { r -> trail = trail?.copy(claps = r.clapsCount, comments = r.commentsCount, rating = r.rating, ratings = r.ratingsCount) } } }
             }
-            t.points.firstOrNull()?.let { prevision = Meteo.prevision(it.lat, it.lon) }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { error = Social.explica(e) }
+            launch { t.points.firstOrNull()?.let { prevision = Meteo.prevision(it.lat, it.lon) } }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (trail == null) error = Social.explica(e) }
     }
 
     val t = trail
@@ -147,7 +157,7 @@ fun TrailDetailScreen(
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Compartir ruta"))
     }
     fun compartirGpx() {
-        scope.launch {
+        intenta {
             val uri = repo.exportGpx(t)
             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/gpx+xml").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Compartir archivo GPX"))
         }
@@ -240,7 +250,7 @@ fun TrailDetailScreen(
                 Text(if (pasada) nombre.titulo else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (t.remoteId != null) BotonFoto(if (aplaudida) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (aplaudida) "Quitar me gusta" else "Me gusta", sobreFoto = oscura, tinte = if (aplaudida) Granada else null) {
                     if (Social.currentUserId() == null) toast("Inicia sesión en Perfil para dar me gusta")
-                    else scope.launch { try { aplaudida = Social.toggleClap(t.remoteId); aplausos += if (aplaudida) 1 else -1 } catch (e: Exception) { toast(Social.explica(e)) } }
+                    else scope.launch { try { aplaudida = Social.toggleClap(t.remoteId) } catch (e: Exception) { toast(Social.explica(e)) } }
                 }
                 BotonFoto(Icons.Filled.Share, "Compartir", sobreFoto = oscura) { if (t.remoteId != null) compartirEnlace() else compartirGpx() }
                 var menu by remember { mutableStateOf(false) }
@@ -249,7 +259,7 @@ fun TrailDetailScreen(
                     DropdownMenu(menu, { menu = false }) {
                         @Composable fun op(txt: String, ic: ImageVector, rojo: Boolean = false, f: () -> Unit) = DropdownMenuItem(
                             { Text(txt, color = if (rojo) MaterialTheme.colorScheme.error else Color.Unspecified) }, { menu = false; f() }, leadingIcon = { Icon(ic, null, tint = if (rojo) MaterialTheme.colorScheme.error else LocalContentColor.current) })
-                        op("Añadir a una lista", Icons.AutoMirrored.Filled.PlaylistAdd) { scope.launch { guarda(); verListas = true } }
+                        op("Añadir a una lista", Icons.AutoMirrored.Filled.PlaylistAdd) { intenta { guarda(); verListas = true } }
                         op("Exportar GPX", Icons.Filled.FileDownload) { compartirGpx() }
                         op("Cómo llegar al inicio", Icons.Filled.Directions) {
                             val p = t.points.firstOrNull() ?: return@op
@@ -257,10 +267,10 @@ fun TrailDetailScreen(
                         }
                         if (mia && t.localId != null) {
                             op("Editar", Icons.Filled.Edit) { editar = true }
-                            if (t.remoteId == null && Social.enabled) op("Publicar", Icons.Filled.CloudUpload) {
-                                scope.launch {
+                            if (t.remoteId == null && Social.enabled) op(if (ocupado) "Publicando" else "Publicar", Icons.Filled.CloudUpload) {
+                                if (!ocupado) scope.launch {
                                     ocupado = true
-                                    try { trail = t.copy(remoteId = repo.upload(t.localId), isPublic = true); toast("Ruta publicada") } catch (e: Exception) { toast(Social.explica(e)) }
+                                    try { val id = repo.upload(t.localId); trail = trail?.copy(remoteId = id, isPublic = true); toast("Ruta publicada") } catch (e: Exception) { toast(Social.explica(e)) }
                                     ocupado = false
                                 }
                             }
@@ -280,14 +290,14 @@ fun TrailDetailScreen(
                 ) { Icon(if (guardada) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, null, Modifier.size(20.dp)); Text(if (guardada) "Guardada" else "Guardar", Modifier.padding(start = 7.dp), style = MaterialTheme.typography.titleSmall) }
                 BotonPrincipal(
                     onClick = {
-                        if (Recorder.state.value.active) { Recorder.setFollow(FollowTarget(guardadaId ?: 0, t.name, t.points, t.waypoints, t.activity)); onFollow(); return@BotonPrincipal }
                         scope.launch {
                             ocupado = true
                             try {
                                 val id = guarda()
                                 // Por si se pierde la cobertura a mitad de ruta: se descarga ya el mapa de la zona
                                 OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
-                                Recorder.setActivity(t.activity)
+                                // Con una grabación en marcha solo se añade la ruta: la actividad ya está elegida
+                                if (!Recorder.state.value.active) Recorder.setActivity(t.activity)
                                 Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints, t.activity))
                                 onFollow()
                             } catch (e: Exception) { toast(Social.explica(e)) }
@@ -316,7 +326,7 @@ fun TrailDetailScreen(
     if (verListas) guardadaId?.let { ListPickerDialog(it) { verListas = false } }
     if (editar && t.localId != null) EditarRuta(t, { editar = false }) { n, d, a, dif ->
         scope.launch {
-            try { repo.edit(t.localId, n, d, a, dif); trail = t.copy(name = n, description = d, activity = a, difficulty = dif); editar = false } catch (e: Exception) { toast(Social.explica(e)) }
+            try { repo.edit(t.localId, n, d, a, dif); trail = trail?.copy(name = n, description = d, activity = a, difficulty = dif); editar = false } catch (e: Exception) { toast(Social.explica(e)) }
         }
     }
     denuncia?.let { (tipo, id) -> Denunciar(tipo, id) { denuncia = null } }
@@ -329,7 +339,8 @@ fun TrailDetailScreen(
                 scope.launch {
                     try {
                         if (t.remoteId != null && mia) Social.deleteTrail(t.remoteId)
-                        t.localId?.let { id -> repo.trails.trail(id)?.let { repo.trails.delete(it) }; OfflineMaps.olvida(id) }
+                        t.localId?.let { id -> repo.borra(id); OfflineMaps.olvida(id) }
+                        abiertas.evictAll()
                         borrar = false; onBack()
                     } catch (e: Exception) { toast(Social.explica(e)) }
                 }
@@ -338,6 +349,8 @@ fun TrailDetailScreen(
         dismissButton = { TextButton(onClick = { borrar = false }) { Text("Cancelar") } },
     )
 }
+
+private inline fun intentaCalla(f: () -> Unit) { try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
 
 /** Botón redondo que se lee sobre una foto o sobre el fondo de la pantalla. */
 @Composable

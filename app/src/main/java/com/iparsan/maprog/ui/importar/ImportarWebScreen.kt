@@ -382,6 +382,9 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                 return true
             }
 
+            // Si a la página le falta memoria, Android cierra el navegador integrado, y sin esto se llevaba la app entera
+            override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean { irAChrome("el navegador integrado se ha cerrado"); return true }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 state.log("página cargada: ${corta(url)}")
                 view?.evaluateJavascript(CAPTURE_SCRIPT, null)
