@@ -1,6 +1,7 @@
 package com.iparsan.maprog.util
 
 import kotlin.math.max
+import kotlin.math.min
 
 enum class FollowEvent { OFF_ROUTE, STILL_OFF_ROUTE, BACK_ON_ROUTE, NEAR_WAYPOINT, FINISHED, WRONG_WAY }
 
@@ -34,6 +35,7 @@ data class Avance(
 class Seguidor(private val puntos: List<TrackPt>, private val waypoints: List<Wpt> = emptyList()) {
     val acumulada: List<Double> = TrackMath.cumulative(puntos)
     val total: Double = acumulada.lastOrNull() ?: 0.0
+    private val circular = puntos.size > 2 && total > 600 && TrackMath.distance(puntos.first(), puntos.last()) < 150
 
     /** Subida que queda desde cada punto hasta el final, con la misma histéresis que el desnivel total. */
     private val subidaRestante: DoubleArray = DoubleArray(puntos.size).also { out ->
@@ -59,6 +61,7 @@ class Seguidor(private val puntos: List<TrackPt>, private val waypoints: List<Wp
     private var inicioM = 0.0
     private var seguidasFuera = 0
     private var seguidasDentro = 0
+    private var seguidasSalto = 0
     private var haciaAtras = 0.0
     private var avisoSentido = false
     private var ultimoAvisoMs = 0L
@@ -93,7 +96,9 @@ class Seguidor(private val puntos: List<TrackPt>, private val waypoints: List<Wp
         val c: Cand = if (!a.empezada) {
             // Primera vez: el tramo más cercano; en una circular, el principio y no el final
             val cerca = busca(lat, lon)!!
-            busca(lat, lon, empateM = if (cerca.p.distanciaM < limiteM) limiteM / 2 else 0.0)!!
+            val c0 = busca(lat, lon, empateM = if (cerca.p.distanciaM < limiteM) limiteM / 2 else 0.0)!!
+            // En una circular se suele aparcar junto a los últimos metros: eso no es ir por el final, es no haber empezado
+            if (circular && c0.s > total - 300) busca(lat, lon, 0.0, 300.0)?.takeIf { it.p.distanciaM < max(limiteM, 150.0) } ?: c0 else c0
         } else {
             val local = busca(lat, lon, a.recorridoM - VENTANA_ATRAS, a.recorridoM + VENTANA_DELANTE)
             if (local != null && local.p.distanciaM <= limiteM) local
@@ -114,10 +119,12 @@ class Seguidor(private val puntos: List<TrackPt>, private val waypoints: List<Wp
         if (dentro) {
             if (!empezada) { empezada = true; inicioM = c.s }
             // El recorrido solo salta lejos si se confirma: un salto suelto no mueve tu posición en la ruta
-            val salto = c.s < a.recorridoM - VENTANA_ATRAS || c.s > a.recorridoM + VENTANA_DELANTE
+            val salto = a.empezada && (c.s < a.recorridoM - VENTANA_ATRAS || c.s > a.recorridoM + VENTANA_DELANTE)
             seguidasDentro++
-            if (!a.empezada || !salto || seguidasDentro >= CONFIRMAR) {
-                if (a.empezada && !salto) {
+            seguidasSalto = if (salto) seguidasSalto + 1 else 0
+            if (!salto || seguidasSalto >= CONFIRMAR) {
+                if (salto) { inicioM = min(inicioM, c.s); haciaAtras = 0.0; seguidasSalto = 0 }
+                else if (a.empezada) {
                     val d = c.s - a.recorridoM
                     haciaAtras = if (d < 0) haciaAtras - d else max(0.0, haciaAtras - 2 * d)
                 }
@@ -126,7 +133,7 @@ class Seguidor(private val puntos: List<TrackPt>, private val waypoints: List<Wp
             seguidasFuera = 0
             if (fuera && seguidasDentro >= 2) { fuera = false; ev += FollowEvent.BACK_ON_ROUTE }
         } else if (fiable) {
-            seguidasDentro = 0
+            seguidasDentro = 0; seguidasSalto = 0
             seguidasFuera++
             if (!fuera && empezada && seguidasFuera >= CONFIRMAR) {
                 fuera = true; ultimoAvisoMs = ahoraMs; desvioAviso = c.p.distanciaM; ev += FollowEvent.OFF_ROUTE

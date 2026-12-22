@@ -22,6 +22,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
@@ -91,6 +93,8 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private var trabajo: Job? = null
     private var iniciado = false
+    /** Por dónde va la lista en el servidor. No es lo mismo que cuántas se ven: las de gente bloqueada no salen */
+    private var siguiente = 0
 
     /** Primera carga: las rutas de tu zona si se sabe dónde estás; si no, las de toda España. */
     fun inicia() {
@@ -99,18 +103,28 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // Mientras llega lo nuevo se enseña lo de la última vez
             leeCopia()?.let { if (rutas.isEmpty()) rutas = it }
-            runCatching { Social.cargaBloqueados() }
-            if (Ubicacion.alguna(getApplication())) cercaDeMi() else busca(query)
+            if (texto.isBlank()) { if (Ubicacion.alguna(getApplication())) cercaDeMi() else busca(query) }
+        }
+        // Aparte: con mala cobertura, esperar a esto dejaba la lista en blanco un buen rato
+        viewModelScope.launch {
+            Social.cuenta.map { it.id }.distinctUntilChanged().collect { id ->
+                if (id != null) runCatching { Social.cargaBloqueados() }.onSuccess { rutas = rutas.filter { it.userId == null || it.userId !in Social.bloqueados } }
+            }
         }
     }
 
+    /** Ha vuelto la conexión: si lo que se ve es viejo o un error, se vuelve a pedir solo. */
+    fun vuelveLaRed() { if (iniciado && !cargando && (guardadas || error != null)) busca(query) }
+
     fun cercaDeMi() {
-        viewModelScope.launch {
+        // Es una búsqueda más: si mientras te sitúa escribes un nombre, manda lo que has escrito
+        trabajo?.cancel()
+        trabajo = viewModelScope.launch {
             cargando = true
             val p = Ubicacion.actual(getApplication())
             if (p == null) {
                 cargando = false
-                if (rutas.isEmpty() || guardadas) busca(query)
+                if (rutas.isEmpty() || guardadas) lanza(query)
                 else error = "No se sabe dónde estás. Enciende la ubicación del móvil y vuelve a probar."
                 return@launch
             }
@@ -118,8 +132,14 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
             // Al servidor va la posición redondeada a 1 km: para buscar rutas no hace falta saber en qué calle estás
             val lat = Math.round(p.latitude * 100) / 100.0; val lon = Math.round(p.longitude * 100) / 100.0
             // Radio que reúna unas cuantas rutas
-            val radio = runCatching { Social.cercaDe(lat, lon).second }.getOrDefault(40)
-            busca(query.copy(near = Place(0, "tu posición", lat, lon), nearMe = true, radiusKm = radio, sort = Sort.NEAREST, bbox = null))
+            val (cercanas, radio) = try { Social.cercaDe(lat, lon) } catch (e: CancellationException) { throw e } catch (e: Exception) { null to 40 }
+            if (cercanas?.isEmpty() == true) {
+                // De viaje fuera de España, mejor todas que una lista vacía
+                android.widget.Toast.makeText(getApplication(), "No hay rutas a menos de $radio km de ti", android.widget.Toast.LENGTH_LONG).show()
+                lanza(query.copy(near = null, nearMe = false, sort = if (query.sort == Sort.NEAREST) Sort.POPULAR else query.sort, bbox = null))
+                return@launch
+            }
+            lanza(query.copy(near = Place(0, "tu posición", lat, lon), nearMe = true, radiusKm = radio, sort = Sort.NEAREST, bbox = null))
         }
     }
 
@@ -146,6 +166,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         trabajo = viewModelScope.launch {
             delay(450)
             if (t.isBlank() || t.trim().length >= 3) lanza(conTexto(t))
+            else if (cargando) lanza(query) // se ha cortado una búsqueda a medias para escribir: hay que terminarla
         }
     }
 
@@ -173,7 +194,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         cargando = true; error = null
         try {
             val p = Social.pagina(q, 0, cuantas)
-            rutas = p.rutas; quedan = p.quedan; guardadas = false
+            rutas = p.rutas; quedan = p.quedan; siguiente = p.siguiente; guardadas = false
             personas = if (q.text.length >= 3) runCatching { Social.searchPeople(q.text) }.getOrDefault(emptyList()) else emptyList()
             if (q.text.isEmpty() && q.bbox == null && q.ids == null && p.rutas.isNotEmpty()) escribeCopia(p.rutas)
             cargando = false
@@ -190,11 +211,15 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         if (!quedan || cargando || cargandoMas) return
         cargandoMas = true
         viewModelScope.launch {
-            val q = query
-            runCatching { Social.pagina(q, rutas.size) }.onSuccess { p ->
-                if (q == query) { rutas = (rutas + p.rutas).distinctBy { it.id }; quedan = p.quedan }
-            }
-            cargandoMas = false
+            val q = query; var vueltas = 0
+            try {
+                // Una página puede venir entera de rutas que no se enseñan: entonces se pide otra
+                while (q == query && quedan && vueltas++ < 5) {
+                    val p = Social.pagina(q, siguiente); if (q != query) break
+                    val antes = rutas.size; rutas = (rutas + p.rutas).distinctBy { it.id }; quedan = p.quedan; siguiente = p.siguiente
+                    if (rutas.size > antes) break
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { } finally { cargandoMas = false }
         }
     }
 

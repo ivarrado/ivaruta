@@ -39,12 +39,14 @@ import java.util.Locale
 @Composable
 fun TresDScreen(localId: Long?, remoteId: String?, onBack: () -> Unit) {
     val repo = MaprogApp.instance.repo
-    val t by produceState<TrailFull?>(null) { value = runCatching { if (localId != null) repo.loadLocal(localId) else remoteId?.let { r -> repo.trails.byRemoteId(r)?.let { repo.loadLocal(it.id) } ?: repo.loadRemote(r) } }.getOrNull() }
+    var intento by remember { mutableIntStateOf(0) }; var fallo by remember { mutableStateOf(false) }
+    val t by produceState<TrailFull?>(null, intento) { fallo = false; value = runCatching { if (localId != null) repo.loadLocal(localId) else remoteId?.let { r -> repo.trails.byRemoteId(r)?.let { repo.loadLocal(it.id) } ?: repo.loadRemote(r) } }.getOrNull(); fallo = (value?.points?.size ?: 0) < 2 }
     val online by Connectivity.online
     Box(Modifier.fillMaxSize().background(Pinsapo)) {
         val r = t
         when {
             !online -> Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) { Vacio("La vista 3D necesita conexión", "Descarga el relieve y la foto de la zona mientras te mueves por ella.", icono = Icons.Filled.CloudOff) } }
+            fallo -> Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) { Vacio("No se ha podido cargar la ruta", "Comprueba la conexión y vuelve a probar.", icono = Icons.Filled.CloudOff, accion = "Reintentar") { intento++ } } }
             r == null || r.points.size < 2 -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Retama)
             else -> Vista(Nombres.de(r.name, r.ref).titulo, r.points)
         }

@@ -247,11 +247,11 @@ private fun HojaJornadas(t: TrailFull, onAbrirLista: () -> Unit) {
         }
         BotonPrincipal({
             ocupado = true
-            scope.launch {
+            scope.launch { try {
                 val lista = repo.lists.insert(ListEntity(name = t.name.take(60)))
                 j.forEach { d -> repo.lists.add(ListEntryEntity(lista, repo.savePlan("Día ${d.dia}: ${t.name}".take(120), "", t.activity, d.puntos, t.waypoints.filter { w -> d.puntos.any { TrackMath.distance(it.lat, it.lon, w.lat, w.lon) < 150 } }))) }
                 avisa(ctx, "Guardadas en Perfil, en la lista «${t.name.take(60)}»"); onAbrirLista()
-            }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { ocupado = false; avisa(ctx, "No se han podido guardar") } }
         }, Modifier.fillMaxWidth().padding(vertical = 18.dp).height(54.dp), enabled = !ocupado) { Text("Guardar las $dias jornadas") }
     }
 }

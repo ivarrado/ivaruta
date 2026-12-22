@@ -82,6 +82,8 @@ object Recorder {
     private var ultimaGps = 0L         // hora de la última posición del GPS
     private var rechazadas = 0
     private var sesionPendiente: Diario.Sesion? = null
+    private val cortes = HashSet<Int>() // puntos que empiezan tramo
+    private var volverPor = 0          // al volver al inicio, por cuántos puntos se vuelve
 
     fun init(carpeta: File) {
         val d = Diario(File(carpeta, "en_curso.txt"))
@@ -91,7 +93,7 @@ object Recorder {
 
     /** Reconstruye la grabación que quedó a medias. */
     private fun restaura(s: Diario.Sesion, ahora: Long = System.currentTimeMillis()) {
-        suma = Acumulador()
+        suma = Acumulador(); cortes.clear(); cortes += s.cortes
         s.puntos.forEachIndexed { i, p -> suma.add(p, i in s.cortes) }
         val u = s.puntos.lastOrNull()
         // Si el corte ha sido de segundos, sigue grabando; si ha sido largo, queda en pausa en el último punto
@@ -110,8 +112,16 @@ object Recorder {
         if (!s.pausada && largo) diario?.pausa(s.ultimaSenal)
     }
 
-    /** Ruta que se seguía en la sesión recuperada (hay que cargarla de la base de datos). */
-    fun rutaPorRecuperar(): Pair<Long, Boolean>? = sesionPendiente?.let { s -> s.rutaSeguida?.let { it to s.invertida } }.also { sesionPendiente = null }
+    /**
+     * Ruta que se seguía en la sesión recuperada, para cargarla de la base de datos. Si se estaba volviendo al inicio,
+     * se rehace aquí mismo con los puntos que se llevaban entonces y devuelve null.
+     */
+    fun rutaPorRecuperar(): Pair<Long, Boolean>? {
+        val s = sesionPendiente ?: return null
+        sesionPendiente = null
+        if (s.rutaSeguida == VOLVER) { vuelvePor(s.puntos.take(if (s.volverPor > 1) s.volverPor else s.puntos.size)); if (s.invertida) reverseFollow(); return null }
+        return s.rutaSeguida?.let { it to s.invertida }
+    }
 
     fun avisoRecuperadaVisto() = _state.update { it.copy(recuperada = false) }
 
@@ -127,7 +137,7 @@ object Recorder {
             it.copy(follow = t, avance = Avance(), reversed = invertida, quedaM = seguidor?.total ?: 0.0,
                 quedaSubidaM = seguidor?.quedaSubidaM() ?: 0.0, quedaBajadaM = seguidor?.quedaBajadaM() ?: 0.0)
         }
-        if (_state.value.active) diario?.ruta(t?.trailId, invertida)
+        if (_state.value.active) diario?.ruta(t?.trailId, invertida, if (t?.trailId == VOLVER) volverPor else 0)
     }
 
     fun reverseFollow() {
@@ -138,25 +148,27 @@ object Recorder {
             it.copy(follow = f.copy(points = f.points.reversed()), avance = Avance(), reversed = !s.reversed, quedaM = seguidor!!.total,
                 quedaSubidaM = seguidor!!.quedaSubidaM(), quedaBajadaM = seguidor!!.quedaBajadaM())
         }
-        if (s.active) diario?.ruta(f.trailId, !s.reversed)
+        if (s.active) diario?.ruta(f.trailId, !s.reversed, if (f.trailId == VOLVER) volverPor else 0)
     }
 
     /** Deshacer el camino: sigue lo que llevas grabado, del final al principio. */
-    fun volverAlInicio(): Boolean {
-        val s = _state.value
-        if (s.points.size < 2) return false
-        setFollow(FollowTarget(-1, "Volver al inicio", TrackMath.simplify(s.points, 4.0).reversed(), emptyList(), s.activity))
+    fun volverAlInicio(): Boolean = vuelvePor(_state.value.points)
+
+    private fun vuelvePor(p: List<TrackPt>): Boolean {
+        if (p.size < 2) return false
+        volverPor = p.size
+        setFollow(FollowTarget(VOLVER, "Volver al inicio", TrackMath.simplify(p, 4.0).reversed(), emptyList(), _state.value.activity))
         return true
     }
 
     fun start(ahora: Long = System.currentTimeMillis()) {
-        suma = Acumulador(); corte = false; rechazadas = 0
+        suma = Acumulador(); corte = false; rechazadas = 0; cortes.clear()
         val s = _state.value
         diario?.empieza(ahora, s.activity)
         s.follow?.let { diario?.ruta(it.trailId, s.reversed) }
         _state.update {
             it.copy(status = RecStatus.RECORDING, points = emptyList(), waypoints = emptyList(),
-                startedAt = ahora, pausedTotalMs = 0, stats = TrackStats(), recuperada = false)
+                startedAt = ahora, pausedAt = 0, pausedTotalMs = 0, stats = TrackStats(), recuperada = false)
         }
     }
 
@@ -181,7 +193,7 @@ object Recorder {
     /** Termina la sesión. Solo se llama con la ruta ya guardada o descartada: borra el diario. */
     fun reset() {
         diario?.borra()
-        seguidor = null; suma = Acumulador(); corte = false
+        seguidor = null; suma = Acumulador(); corte = false; rechazadas = 0; cortes.clear(); sesionPendiente = null
         _state.update { RecState(activity = it.activity, lastLat = it.lastLat, lastLon = it.lastLon) }
     }
 
@@ -208,6 +220,8 @@ object Recorder {
             return emptyList()
         }
         ultimaGps = ahora
+        // Algunos móviles antiguos dan la hora del GPS con casi veinte años de retraso (el contador de semanas dio la vuelta)
+        @Suppress("NAME_SHADOWING") val time = if (kotlin.math.abs(time - ahora) > 86_400_000L) ahora else time
         var n = s.copy(
             lastLat = lat, lastLon = lon, lastEle = ele ?: s.lastEle, hayAltitud = s.hayAltitud || ele != null, accuracyM = accuracy,
             speedKmh = speedMs * 3.6, rumbo = if (speedMs > 0.5f && rumbo != null) rumbo else s.rumbo,
@@ -229,8 +243,9 @@ object Recorder {
                 // contar como subida el salto de 0 a la altura real
                 val previos = if (!s.hayAltitud && ele != null && s.points.isNotEmpty()) {
                     suma = Acumulador()
-                    s.points.map { it.copy(ele = ele) }.onEach { suma.add(it) }
+                    s.points.map { it.copy(ele = ele) }.also { l -> l.forEachIndexed { i, q -> suma.add(q, i in cortes) } }
                 } else s.points
+                if (tramo) cortes += previos.size
                 suma.add(p, tramo)
                 diario?.punto(p, tramo)
                 n = n.copy(points = previos + p, stats = suma.stats())
@@ -250,6 +265,9 @@ object Recorder {
         }
         return eventos
     }
+
+    /** Identificador de la «ruta» de volver al inicio, que no está en la base de datos */
+    const val VOLVER = -1L
 
     /** Metros por segundo que no se superan en cada actividad. */
     private fun velocidadMaxima(act: String) = when (act) {

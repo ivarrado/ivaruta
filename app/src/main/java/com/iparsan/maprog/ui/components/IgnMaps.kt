@@ -57,13 +57,15 @@ object IgnOrto : OnlineTileSourceBase(
 /** ¿Hay conexión a internet? Se actualiza solo cuando cambia la red. */
 object Connectivity {
     val online = mutableStateOf(true)
+    /** Lo que hay que hacer cuando vuelve la conexión (publicar lo pendiente, cerrar enlaces…) */
+    @Volatile var alVolver: (() -> Unit)? = null
 
     fun init(context: Context) {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         online.value = cm.getNetworkCapabilities(cm.activeNetwork)
             ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { online.value = true }
+            override fun onAvailable(network: Network) { online.value = true; alVolver?.invoke() }
             override fun onLost(network: Network) { online.value = false }
         })
     }
@@ -104,6 +106,7 @@ object OfflineMaps {
         prefs = p
         p.all.forEach { (k, v) ->
             val parts = (v as? String)?.split('\u0001') ?: return@forEach
+            if (k.startsWith(A_MEDIAS)) { if (parts.size == 5) aMedias[k.removePrefix(A_MEDIAS)] = Zona(parts[0], DoubleArray(4) { parts[it + 1].toDouble() }); return@forEach }
             if (parts.size == 4) downloaded[k] = Info(parts[0], parts[1].toInt(), parts[2].toLong(), parts[3].toLong())
         }
     }
@@ -172,7 +175,18 @@ object OfflineMaps {
 
     /** Descarga (en segundo plano) el mapa de la ruta. Si ya está o se está descargando, no hace nada. */
     fun download(key: String, name: String, points: List<TrackPt>, kind: Kind = Kind.TOPO) = descarga(key, name, kind) { tilesFor(points, kind.zMax) }
-    fun descargaZona(name: String, caja: DoubleArray, kind: Kind) = descarga("zona${kind.ordinal}:${System.currentTimeMillis()}", name, kind) { tilesCaja(caja[0], caja[1], caja[2], caja[3], kind.zMax) }
+    fun descargaZona(name: String, caja: DoubleArray, kind: Kind) = descargaZona("zona${kind.ordinal}:${System.currentTimeMillis()}", Zona(name, caja))
+    private fun descargaZona(key: String, z: Zona) {
+        val kind = Kind.entries[key.substring(4, 5).toInt()]
+        aMedias[key] = z; prefs?.edit()?.putString(A_MEDIAS + key, (listOf(z.nombre) + z.caja.toList()).joinToString("\u0001"))?.apply()
+        descarga(key, z.nombre, kind) { tilesCaja(z.caja[0], z.caja[1], z.caja[2], z.caja[3], kind.zMax) }
+    }
+
+    /** Una zona que se ha empezado a descargar. Se apunta para poder seguir si se corta la conexión o se cierra la app. */
+    class Zona(val nombre: String, val caja: DoubleArray)
+    val aMedias = mutableStateMapOf<String, Zona>()
+    private const val A_MEDIAS = "media:"
+    fun sigueZona(key: String) { aMedias[key]?.let { descargaZona(key, it) } }
 
     private fun descarga(key: String, name: String, kind: Kind, cuales: () -> Set<Long>) {
         val src = kind.source
@@ -210,8 +224,8 @@ object OfflineMaps {
             progress[key] = Progress(hechas, tiles.size, finished = true, failed = fallos)
             if (completa) {
                 val info = Info(name, tiles.size, bytes, System.currentTimeMillis())
-                downloaded[key] = info
-                prefs?.edit()?.putString(key, listOf(info.name, info.tiles, info.bytes, info.date).joinToString("\u0001"))?.apply()
+                downloaded[key] = info; aMedias.remove(key)
+                prefs?.edit()?.remove(A_MEDIAS + key)?.putString(key, listOf(info.name, info.tiles, info.bytes, info.date).joinToString("\u0001"))?.apply()
             }
         }
     }
@@ -230,7 +244,7 @@ object OfflineMaps {
     }
 
     /** Olvida una zona descargada. */
-    fun olvidaZona(clave: String) { downloaded.remove(clave); progress.remove(clave); prefs?.edit()?.remove(clave)?.apply() }
+    fun olvidaZona(clave: String) { downloaded.remove(clave); progress.remove(clave); aMedias.remove(clave); prefs?.edit()?.remove(clave)?.remove(A_MEDIAS + clave)?.apply() }
 
     fun totalBytes(): Long = downloaded.values.sumOf { it.bytes }
 
@@ -243,6 +257,7 @@ object OfflineMaps {
             prefs?.edit()?.clear()?.apply()
             downloaded.clear()
             progress.clear()
+            aMedias.clear()
         }
     }
 

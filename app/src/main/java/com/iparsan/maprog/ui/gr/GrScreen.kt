@@ -54,6 +54,14 @@ object Grs {
     /** «Etapa 2» antes que «Etapa 10», y las variantes (GR 7.9) después del recorrido principal. */
     internal fun clave(n: String) = Regex("\\d+").replace(n) { it.value.padStart(4, '0') }
 
+    /** Todas las palabras tienen que estar en la matrícula, el nombre o las provincias. «GR7» vale igual que «GR 7». */
+    internal fun coincide(g: Gr, texto: String): Boolean {
+        val donde = Nombres.normaliza(g.ref + " " + g.ref.replace(" ", "") + " " + nombres[g.ref].orEmpty() + " " + g.provincias.joinToString(" ")).split(' ')
+        val palabras = Nombres.palabras(Nombres.normaliza(texto))
+        // Un número suelto es el del GR entero: «7» no es «GR 247»
+        return palabras.all { p -> donde.any { d -> if (p.all(Char::isDigit)) d == p else d.startsWith(p) } }
+    }
+
     private var memoria: List<Gr>? = null
     private val json = Json { ignoreUnknownKeys = true }
     /** Lo guardado en el móvil enseguida; se vuelve a pedir si tiene más de una semana. */
@@ -86,11 +94,11 @@ fun GrScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         TopAppBar({ Text("Grandes recorridos", style = MaterialTheme.typography.headlineSmall) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") } })
         if (grs == null) { if (fallo != null) Vacio("No se han podido cargar", fallo, icono = Icons.Filled.CloudOff, accion = "Reintentar", onAccion = otra) else repeat(4) { EsqueletoTarjeta() }; return }
         val lista = remember(grs, texto, si) {
-            val q = Nombres.normaliza(texto.trim())
-            grs.filter { g -> q.isEmpty() || Nombres.normaliza(g.ref + " " + Grs.nombres[g.ref].orEmpty() + " " + g.provincias.joinToString(" ")).contains(q) }.sortedByDescending { g -> g.etapas.count { it.id in si } }
+            grs.filter { g -> Grs.coincide(g, texto) }.sortedByDescending { g -> g.etapas.count { it.id in si } }
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text("GR 7, Pirineos, Granada") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
+            item { OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text("GR 7, Cavalls, Granada") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
+            if (lista.isEmpty()) item { Vacio("Ningún GR con «${texto.trim()}»", "Prueba con el número, el nombre o la provincia.", icono = Icons.Filled.Search) }
             items(lista, key = { it.ref }) { g ->
                 val n = g.etapas.count { it.id in si }
                 Column(Modifier.fillMaxWidth().clickable { onOpen(g.ref) }.padding(horizontal = 16.dp, vertical = 12.dp)) {

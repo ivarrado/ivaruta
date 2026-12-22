@@ -2,6 +2,7 @@ package com.iparsan.maprog
 
 import android.app.Application
 import android.content.Intent
+import android.widget.Toast
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -13,6 +14,7 @@ import com.iparsan.maprog.recording.FollowTarget
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
 import com.iparsan.maprog.remote.EnVivo
+import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.ui.MainActivity
 import com.iparsan.maprog.ui.components.Connectivity
 import com.iparsan.maprog.ui.components.MapPrefs
@@ -20,7 +22,10 @@ import com.iparsan.maprog.ui.components.OfflineMaps
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.osmdroid.config.Configuration
 
 class MaprogApp : Application(), ImageLoaderFactory {
@@ -54,11 +59,23 @@ class MaprogApp : Application(), ImageLoaderFactory {
                 repo.loadLocal(id)?.let { t -> Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints, t.activity), invertida) }
             }
             runCatching { repo.completaTrazos() }
+            runCatching { repo.limpiaFotos() }
             // Se cierran los enlaces en directo que se quedaron abiertos por falta de cobertura, o de una grabación que ya no existe
             if (!Recorder.state.value.active) runCatching { EnVivo.termina(this@MaprogApp) }
-            runCatching { EnVivo.cierraPendientes(this@MaprogApp) }
+            ponAlDia()
         }
+        Connectivity.alVolver = { ambito.launch { delay(3000); ponAlDia() } }
         atajo()
+    }
+
+    /** Lo que se quedó a medias sin cobertura: enlaces en directo por cerrar y rutas por publicar. */
+    private suspend fun ponAlDia() {
+        if (!Social.enabled || !Connectivity.online.value) return
+        runCatching { withTimeoutOrNull(20_000) { Social.cuenta.first { it.lista } } }
+        if (Social.currentUserId() == null) return
+        runCatching { EnVivo.cierraPendientes(this) }
+        val n = runCatching { repo.uploadPending() }.getOrDefault(0)
+        if (n > 0) Toast.makeText(this, if (n == 1) "Se ha publicado una ruta que estaba pendiente" else "Se han publicado $n rutas pendientes", Toast.LENGTH_SHORT).show()
     }
 
     /** Tareas que tienen que acabar aunque se cierre la pantalla que las empezó (publicar una ruta, por ejemplo). */

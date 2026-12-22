@@ -2,6 +2,7 @@ package com.iparsan.maprog.data
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.iparsan.maprog.remote.NewTrail
 import com.iparsan.maprog.remote.RemoteTrail
@@ -17,9 +18,16 @@ import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.TrackStats
 import com.iparsan.maprog.util.Trazo
 import com.iparsan.maprog.util.Wpt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Una ruta lista para pintar en la ficha, venga del móvil o de la comunidad. */
 data class TrailFull(
@@ -95,6 +103,8 @@ class Repo(private val ctx: Context) {
             trailRank = TrackMath.trailRank(t.description.length, wps.count { it.photo != null }, wps.size, 0, 0),
             coverUrl = t.coverUrl, coverAttribution = t.coverAttribution, coverPage = t.coverPage,
             ref = t.ref, place = t.place, saved = t.saved, planned = t.planned,
+            // Solo los senderos homologados tienen matrícula: guardados en el móvil siguen siendo oficiales, y su licencia pide citar la fuente
+            official = if (t.saved && t.remoteId != null && t.ref != null) OfficialInfo(t.ref.trim().take(2).uppercase(), t.ref, null, null, null, "FEDME", FUENTE_URL, FUENTE) else null,
         )
     }
 
@@ -118,6 +128,12 @@ class Repo(private val ctx: Context) {
     private fun parseIso(s: String): Long = try {
         java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
     } catch (_: Exception) { 0L }
+
+    companion object {
+        private const val FUENTE = "Senderos homologados © FEDME, datos del Centro de Descargas del CNIG (IGN), CC BY 4.0"
+        private const val FUENTE_URL = "https://centrodedescargas.cnig.es/CentroDescargas/senderos-fedme"
+        private const val MAX_GPX = 60L * 1024 * 1024
+    }
 
     /** El día en que se hizo la ruta, no el día en que se guarda o se importa. */
     private fun fecha(p: List<TrackPt>) = p.firstOrNull { it.time > 0 }?.time?.takeIf { it in 946_684_800_000L..System.currentTimeMillis() } ?: System.currentTimeMillis()
@@ -154,6 +170,7 @@ class Repo(private val ctx: Context) {
             distanceM = full.distanceM, elevGainM = full.elevGainM, elevLossM = full.elevLossM,
             maxEleM = full.maxEleM, minEleM = full.minEleM, movingTimeS = full.movingTimeS, totalTimeS = full.totalTimeS,
             circular = full.circular, saved = full.official != null || full.authorId != Social.currentUserId(),
+            isPublic = full.official == null && full.authorId == Social.currentUserId(),
             remoteId = full.remoteId, authorName = full.authorName,
             coverUrl = full.coverUrl, coverAttribution = full.coverAttribution, coverPage = full.coverPage,
             ref = full.ref, place = full.place, trazo = Trazo.de(full.points),
@@ -198,24 +215,62 @@ class Repo(private val ctx: Context) {
         }
     }
 
-    /** Importa un GPX desde el selector de archivos o desde otra app. */
-    suspend fun importGpx(uri: Uri): Long = withContext(Dispatchers.IO) {
-        val parsed = ctx.contentResolver.openInputStream(uri)?.use { Gpx.parse(it) } ?: error("No se pudo abrir el archivo")
-        if (parsed.points.size < 2) error("El GPX no tiene ningún track")
+    /** El archivo no se puede importar. El mensaje está escrito para quien usa la app. */
+    class NoImportable(m: String) : Exception(m)
+
+    /** Importa un GPX desde el selector de archivos o desde otra app. Si es un ZIP con varios, devuelve la primera ruta. */
+    suspend fun importGpx(uri: Uri): Long = importa(uri).first()
+
+    /** Importa un GPX, o todos los que haya dentro de un ZIP. Las rutas que ya estaban no se repiten. */
+    suspend fun importa(uri: Uri): List<Long> = withContext(Dispatchers.IO) {
+        val datos = try { ctx.contentResolver.openInputStream(uri)?.use { leeHasta(it, MAX_GPX) } } catch (e: java.io.IOException) { null } catch (e: SecurityException) { null }
+            ?: throw NoImportable("No se ha podido abrir el archivo")
+        if (datos.size < 4 || datos[0] != 'P'.code.toByte() || datos[1] != 'K'.code.toByte()) return@withContext listOf(importaDatos(datos, nombreDe(uri)))
+        val ids = ArrayList<Long>(); var malas = 0
+        try {
+            ZipInputStream(ByteArrayInputStream(datos)).use { zip ->
+                while (true) {
+                    val e = zip.nextEntry ?: break
+                    if (e.isDirectory || !e.name.endsWith(".gpx", true)) continue
+                    try { ids += importaDatos(leeHasta(zip, MAX_GPX), e.name.substringAfterLast('/')) } catch (x: NoImportable) { malas++ }
+                }
+            }
+        } catch (e: java.io.IOException) { if (ids.isEmpty()) throw NoImportable("El archivo ZIP está dañado") }
+        if (ids.isEmpty()) throw NoImportable(if (malas > 0) "Ninguno de los archivos del ZIP trae un recorrido" else "El ZIP no lleva ningún archivo GPX")
+        ids
+    }
+
+    private fun leeHasta(e: java.io.InputStream, maximo: Long): ByteArray {
+        val out = java.io.ByteArrayOutputStream(); val b = ByteArray(64 * 1024)
+        while (true) { val n = e.read(b); if (n < 0) return out.toByteArray(); out.write(b, 0, n); if (out.size() > maximo) throw NoImportable("El archivo es demasiado grande para ser una ruta") }
+    }
+
+    /** El nombre del archivo tal como lo ve la persona: la dirección que dan otras apps suele ser solo un número. */
+    private fun nombreDe(uri: Uri): String? = (if (uri.scheme == "content") runCatching {
+        ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }.getOrNull() else null) ?: uri.lastPathSegment?.substringAfterLast('/')
+
+    private suspend fun importaDatos(datos: ByteArray, archivo: String?): Long {
+        val parsed = try { Gpx.parse(ByteArrayInputStream(datos)) } catch (e: CancellationException) { throw e } catch (e: Exception) { throw NoImportable("No es un archivo GPX o está dañado") }
+        if (parsed.points.size < 2) throw NoImportable("El archivo no trae ningún recorrido")
         val s = TrackMath.stats(parsed.points)
-        val name = (parsed.name?.trim()?.ifBlank { null } ?: uri.lastPathSegment?.substringAfterLast('/')?.removeSuffix(".gpx") ?: "Ruta importada").take(120)
-        trails.insertFull(
-            TrailEntity(name = name, description = parsed.description ?: "", createdAt = fecha(parsed.points), distanceM = s.distanceM,
+        val name = (parsed.name?.trim()?.ifBlank { null } ?: archivo?.removeSuffix(".gpx")?.removeSuffix(".GPX")?.replace('_', ' ')?.trim()?.ifBlank { null } ?: "Ruta importada").take(120)
+        val cuando = fecha(parsed.points)
+        trails.repetida(name, s.distanceM, s.elevGainM, cuando, parsed.points[0].lat, parsed.points[0].lon)?.let { return it }
+        return trails.insertFull(
+            TrailEntity(name = name, description = (parsed.description ?: "").take(4000), activity = parsed.activity ?: "hiking", difficulty = Tiempo.dificultad(s.distanceM, s.elevGainM), createdAt = cuando, distanceM = s.distanceM,
                 elevGainM = s.elevGainM, elevLossM = s.elevLossM, maxEleM = s.maxEleM, minEleM = s.minEleM,
                 movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS, circular = s.circular, trazo = Trazo.de(parsed.points)),
             filas(parsed.points), filasWpt(parsed.waypoints),
         )
     }
 
+    private fun limpio(nombre: String) = nombre.replace(Regex("[^\\p{L}\\p{N} _-]"), "").replace(Regex(" +"), " ").trim().take(60).ifBlank { "ruta" }
+
     /** Archivo en la caché con el nombre de la ruta, listo para compartirlo con otra app. */
     fun archivo(nombre: String, extension: String): Pair<File, Uri> {
         val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
-        val f = File(dir, nombre.replace(Regex("[^A-Za-z0-9áéíóúüñçÁÉÍÓÚÜÑÇ _-]"), "").trim().take(60).ifBlank { "ruta" } + "." + extension)
+        val f = File(dir, limpio(nombre) + "." + extension)
         return f to FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
     }
 
@@ -231,13 +286,36 @@ class Repo(private val ctx: Context) {
     }
     suspend fun exportGpx(full: TrailFull): Uri = exporta(full, Formato.GPX)
 
+    /** Todas las rutas propias en un ZIP con un GPX de cada una: la copia de seguridad que se puede llevar a cualquier sitio. */
+    suspend fun exportaTodo(avance: (Int, Int) -> Unit = { _, _ -> }): Uri = withContext(Dispatchers.IO) {
+        val todas = trails.propias(); check(todas.isNotEmpty()) { "No hay rutas que exportar" }
+        val (f, uri) = archivo("Ivaruta ${java.time.LocalDate.now()}", "zip"); val usados = HashSet<String>()
+        ZipOutputStream(f.outputStream().buffered()).use { zip ->
+            todas.forEachIndexed { i, t ->
+                val dia = java.time.Instant.ofEpochMilli(t.createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                val base = "$dia " + limpio(t.name); var n = base; var k = 2
+                while (!usados.add(n.lowercase())) n = "$base ${k++}"
+                zip.putNextEntry(ZipEntry("$n.gpx"))
+                zip.write(Gpx.write(t.name, t.description, t.activity, trails.points(t.id).map { it.toPt() }, trails.waypoints(t.id).map { it.toWpt() }).toByteArray())
+                zip.closeEntry(); avance(i + 1, todas.size)
+            }
+        }
+        uri
+    }
+
     /**
      * Publica una ruta del móvil en la comunidad, con sus fotos. Antes se quitan las horas de cada punto y
      * el principio y el final del trazado (los metros elegidos en Ajustes), para no enseñar dónde vives ni cuándo sales.
      */
-    suspend fun upload(localId: Long, ocultarM: Int = Ajustes.actual.ocultarM): String = withContext(Dispatchers.IO) {
+    suspend fun upload(localId: Long, ocultarM: Int = Ajustes.actual.ocultarM): String = withContext(Dispatchers.IO) { subiendo.withLock { sube(localId, ocultarM) } }
+
+    /** De una en una: con dos subidas a la vez, la misma ruta salía publicada dos veces. */
+    private val subiendo = Mutex()
+
+    private suspend fun sube(localId: Long, ocultarM: Int): String {
         val uid = Social.currentUserId() ?: error("Inicia sesión en Perfil para publicar rutas")
         val t = trails.trail(localId) ?: error("Esta ruta ya no está en el móvil")
+        t.remoteId?.let { if (t.pendingUpload) trails.update(t.copy(pendingUpload = false)); return it }
         val original = trails.points(localId).map { it.toPt() }
         val visibles = Privacidad.recorta(original, ocultarM)
             ?: error("La ruta es demasiado corta para ocultar $ocultarM m en cada extremo. Puedes cambiarlo en Ajustes.")
@@ -260,8 +338,20 @@ class Repo(private val ctx: Context) {
                 points = simplified, waypoints = wps,
             )
         )
-        trails.update(t.copy(remoteId = id, isPublic = true, pendingUpload = false))
-        id
+        // Se vuelve a leer: mientras subía se ha podido cambiar el nombre o borrarla
+        val ahora = trails.trail(localId)
+        if (ahora == null) runCatching { Social.deleteTrail(id) } else trails.update(ahora.copy(remoteId = id, isPublic = true, pendingUpload = false))
+        return id
+    }
+
+    /** Quita una ruta del móvil. Sus fotos las recoge [limpiaFotos]. */
+    suspend fun borra(localId: Long) = withContext(Dispatchers.IO) { trails.trail(localId)?.let { trails.delete(it) }; limpiaFotos() }
+
+    /** Borra las fotos que ya no son de ninguna ruta: puntos cancelados, grabaciones descartadas y rutas eliminadas. */
+    suspend fun limpiaFotos(enUso: List<String?> = com.iparsan.maprog.recording.Recorder.state.value.waypoints.map { it.photo }, ahora: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val nombres = (trails.fotos() + enUso.filterNotNull()).map { it.substringAfterLast('/') }.toSet()
+        // Las de hoy se respetan: puede haber un punto a medio escribir
+        File(ctx.filesDir, "photos").listFiles()?.filter { it.name !in nombres && ahora - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
     }
 
     /** Sube las rutas que se grabaron sin cobertura. */
@@ -269,7 +359,7 @@ class Repo(private val ctx: Context) {
         if (Social.currentUserId() == null) return 0
         var n = 0
         for (t in trails.pending()) {
-            try { upload(t.id); n++ } catch (_: Exception) { }
+            try { upload(t.id); n++ } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
         return n
     }

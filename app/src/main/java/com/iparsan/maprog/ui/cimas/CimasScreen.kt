@@ -64,6 +64,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.iparsan.maprog.ui.components.BotonMapa
 import com.iparsan.maprog.ui.components.FondoMarca
@@ -79,6 +80,7 @@ import com.iparsan.maprog.util.CimaVista
 import com.iparsan.maprog.util.Fmt
 import com.iparsan.maprog.util.Horizonte
 import com.iparsan.maprog.util.Panorama
+import com.iparsan.maprog.util.Ubicacion
 import kotlin.math.abs
 
 /**
@@ -90,12 +92,18 @@ import kotlin.math.abs
 fun CimasScreen(lat: Double? = null, lon: Double? = null, onPlanificar: (Double, Double) -> Unit, onCerrar: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val vm: CimasViewModel = viewModel()
+    val pideSitio = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { vm.desdeAqui() }
+    LifecycleResumeEffect(Unit) { vm.alDia(); onPauseOrDispose {} }
     LaunchedEffect(lat, lon) { if (vm.horizonte == null) { if (lat != null && lon != null) vm.desde(lat, lon) else vm.desdeAqui() } }
     val h = vm.horizonte
     if (h == null) {
         Column(Modifier.fillMaxSize()) {
             FondoMarca(Modifier.fillMaxWidth()) { Text("Cimas", Modifier.statusBarsPadding().padding(start = 16.dp, top = 14.dp, bottom = 14.dp), color = Color.White, style = MaterialTheme.typography.headlineMedium) }
-            if (vm.error != null) Vacio("No se puede dibujar el horizonte", vm.error!!, icono = Icons.Filled.Terrain, accion = "Reintentar") { if (lat != null && lon != null) vm.desde(lat, lon) else vm.desdeAqui() }
+            if (vm.error != null) Vacio("No se puede dibujar el horizonte", vm.error!!, icono = Icons.Filled.Terrain, accion = if (lat == null && !Ubicacion.alguna(ctx)) "Permitir ubicación" else "Reintentar") {
+                if (lat != null && lon != null) vm.desde(lat, lon)
+                else if (Ubicacion.alguna(ctx)) vm.desdeAqui()
+                else pideSitio.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            }
             else Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
                 Text(vm.paso ?: "", Modifier.padding(top = 18.dp), style = MaterialTheme.typography.titleMedium)

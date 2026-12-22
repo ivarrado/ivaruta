@@ -1,6 +1,9 @@
 package com.iparsan.maprog.ui.plan
 
+import android.Manifest
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +80,7 @@ import com.iparsan.maprog.ui.components.FondoMarca
 import com.iparsan.maprog.ui.components.LayerPicker
 import com.iparsan.maprog.ui.components.MapPin
 import com.iparsan.maprog.ui.components.MapPrefs
+import com.iparsan.maprog.ui.components.MapZoom
 import com.iparsan.maprog.ui.components.Marca
 import com.iparsan.maprog.ui.components.OsmMap
 import com.iparsan.maprog.ui.components.PerfilElevacion
@@ -84,13 +89,17 @@ import com.iparsan.maprog.ui.components.trackLine
 import com.iparsan.maprog.ui.theme.Granada
 import com.iparsan.maprog.ui.theme.PinsapoMedio
 import com.iparsan.maprog.ui.theme.Retama
+import com.iparsan.maprog.util.EnRuta
 import com.iparsan.maprog.util.Fmt
 import com.iparsan.maprog.util.Sitios
 import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.Ubicacion
 import com.iparsan.maprog.util.Wpt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.osmdroid.util.GeoPoint
 
 private fun icono(m: Modo): ImageVector = when (m) { Modo.SENDERO -> Icons.Filled.Hiking; Modo.BTT -> Icons.Filled.PedalBike; Modo.CARRETERA -> Icons.Filled.DirectionsBike; Modo.RECTA -> Icons.Filled.Timeline }
@@ -102,8 +111,8 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
     val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val vm: PlanViewModel = viewModel()
     var yo by remember { mutableStateOf<Pair<Double, Double>?>(null) }
-    var centro by remember { mutableStateOf<GeoPoint?>(null) }
-    var listo by remember { mutableStateOf(false) }
+    val centro = remember { destino?.let { GeoPoint(it.first, it.second) } ?: vm.plano.puntos.lastOrNull()?.let { GeoPoint(it.lat, it.lon) } }
+    var movido by remember { mutableStateOf(false) }
     var buscar by rememberSaveable { mutableStateOf(false) }
     var circular by rememberSaveable { mutableStateOf(false) }
     var guardar by rememberSaveable { mutableStateOf(false) }
@@ -114,14 +123,20 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
 
     LaunchedEffect(Unit) {
         yo = Ubicacion.actual(ctx)?.let { it.latitude to it.longitude }
-        centro = destino?.let { GeoPoint(it.first, it.second) } ?: vm.plano.puntos.lastOrNull()?.let { GeoPoint(it.lat, it.lon) } ?: yo?.let { GeoPoint(it.first, it.second) }
         if (destino != null && vm.plano.vacio) { yo?.let { vm.marca(it.first, it.second) }; vm.marca(destino.first, destino.second) }
-        listo = true
+        // El mapa sale desde el primer momento y va a donde estás en cuanto se sabe, si no lo has movido tú antes
+        else if (centro == null && !movido && vm.plano.vacio) yo?.let { MapZoom.va(it.first, it.second, 14.5) }
     }
+    fun aMiSitio() = scope.launch {
+        yo = Ubicacion.actual(ctx)?.let { it.latitude to it.longitude } ?: yo
+        yo?.let { MapZoom.va(it.first, it.second, 14.5) } ?: Toast.makeText(ctx, "No se sabe dónde estás. Enciende la ubicación del móvil y vuelve a probar.", Toast.LENGTH_LONG).show()
+    }
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) aMiSitio() }
 
     val p = vm.plano; val recorrido = p.recorrido
     val datos = remember(p) { if (recorrido.size > 1) DatosPerfil(recorrido) else null }
-    val sitios = remember(p) { if (recorrido.size > 1) Sitios.enRuta(recorrido, "FMRTC", 90.0).filter { it.sitio.tipo != Sitios.CIMA || it.sitio.nombre.isNotEmpty() } else emptyList() }
+    // Fuera del hilo de la pantalla: en una ruta larga tarda, y el mapa se quedaba parado a cada toque
+    val sitios by produceState(emptyList<EnRuta>(), p) { value = if (recorrido.size > 1) withContext(Dispatchers.Default) { Sitios.enRuta(recorrido, "FMRTC", 90.0).filter { it.sitio.tipo != Sitios.CIMA || it.sitio.nombre.isNotEmpty() } } else emptyList() }
 
     Column(Modifier.fillMaxSize()) {
         FondoMarca(Modifier.fillMaxWidth()) {
@@ -146,24 +161,25 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
         if (vm.trabajando) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp), color = Retama, trackColor = PinsapoMedio) else Spacer(Modifier.fillMaxWidth().height(3.dp).background(PinsapoMedio))
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (listo) androidx.compose.runtime.key(centro) {
-                val pines = remember(p, vm.elegido, senalado) {
+            run {
+                val pines = remember(p, vm.elegido, senalado, sitios) {
                     p.puntos.mapIndexed { i, q ->
                         val extremo = i == 0 || i == p.puntos.size - 1
                         MapPin(q.lat, q.lon, "Punto ${i + 1}", Marca.Extremo(when { i == vm.elegido -> Granada.toArgb(); i == 0 -> 0xFF1C7C3C.toInt(); extremo -> 0xFF14211F.toInt(); else -> PinsapoMedio.toArgb() }, "${i + 1}"),
                             { vm.elegido = if (vm.elegido == i) null else i }, { a, b -> vm.mueve(i, a, b) })
-                    } + sitios.map { e -> MapPin(e.sitio.lat, e.sitio.lon, e.sitio.nombreVisible, Marca.Gota(iconoWaypoint(Sitios.waypoint(e.sitio.tipo)), PinsapoMedio.toArgb()), { Toast.makeText(ctx, "${e.sitio.nombreVisible}, km ${Fmt.km(e.metros)}", Toast.LENGTH_SHORT).show() }) } +
+                    } + sitios.map { e -> MapPin(e.sitio.lat, e.sitio.lon, e.sitio.nombreVisible, Marca.Gota(iconoWaypoint(Sitios.waypoint(e.sitio.tipo)), PinsapoMedio.toArgb()), { Toast.makeText(ctx, "${e.sitio.nombreVisible}, a ${Fmt.km(e.metros)} de la salida", Toast.LENGTH_SHORT).show() }) } +
                         listOfNotNull(senalado?.let { MapPin(it.lat, it.lon, "", Marca.Lupa) })
                 }
                 OsmMap(
                     Modifier.fillMaxSize(), layer = MapPrefs.layer.let { if (it.isGoogle) com.iparsan.maprog.ui.components.MapLayer.IGN_ORTO else it }, lines = if (recorrido.size > 1) listOf(trackLine(recorrido)) else emptyList(), pins = pines,
                     myLat = yo?.first, myLon = yo?.second, fitTo = encaja, initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 14.5 else 6.3,
-                    onToque = { a, b -> val i = vm.elegido; if (i != null) vm.mueve(i, a, b) else vm.marca(a, b) },
+                    onArrastre = { movido = true },
+                    onToque = { a, b -> movido = true; val i = vm.elegido; if (i != null) vm.mueve(i, a, b) else vm.marca(a, b) },
                 )
             }
             Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LayerPicker()
-                BotonMapa(Icons.Filled.MyLocation, "Ir a mi posición") { yo?.let { centro = GeoPoint(it.first, it.second + Math.random() * 1e-7) } }
+                BotonMapa(Icons.Filled.MyLocation, "Ir a mi posición") { if (Ubicacion.alguna(ctx)) aMiSitio() else permiso.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
             }
             val nota = when {
                 vm.aviso != null -> vm.aviso
@@ -210,7 +226,7 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
         }
     }
 
-    if (buscar) IrA({ buscar = false }) { la, lo -> centro = GeoPoint(la, lo); buscar = false }
+    if (buscar) IrA({ buscar = false }) { la, lo -> movido = true; MapZoom.va(la, lo, 14.5); buscar = false }
     if (circular) Circular(vm.trabajando, { circular = false }) { km ->
         val d = p.puntos.firstOrNull()?.let { it.lat to it.lon } ?: yo
         if (d == null) Toast.makeText(ctx, "Marca antes el punto de salida en el mapa", Toast.LENGTH_LONG).show() else vm.circular(d.first, d.second, km)
@@ -222,11 +238,11 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
             text = { Column { Text("La tendrás en Perfil, en Guardadas, lista para seguirla."); OutlinedTextField(nombre, { nombre = it.take(120) }, Modifier.fillMaxWidth().padding(top = 14.dp), label = { Text("Nombre") }, singleLine = true) } },
             confirmButton = { TextButton({
                 guardar = false
-                scope.launch {
+                scope.launch { try {
                     val w = sitios.map { e -> Wpt(e.sitio.lat, e.sitio.lon, e.sitio.ele.toDouble(), e.sitio.nombreVisible, Sitios.waypoint(e.sitio.tipo)) }
                     val id = (ctx.applicationContext as MaprogApp).repo.savePlan(nombre.trim().ifEmpty { "Mi ruta de ${Fmt.km(vm.stats.distanceM)}" }, "", vm.modo.actividad, recorrido, w)
                     vm.vacia(); onGuardada(id)
-                }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { Toast.makeText(ctx, "No se ha podido guardar", Toast.LENGTH_LONG).show() } }
             }) { Text("Guardar") } }, dismissButton = { TextButton({ guardar = false }) { Text("Cancelar") } })
     }
 }

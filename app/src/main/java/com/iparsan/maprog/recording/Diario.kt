@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  *
  * Una línea por suceso, para que un corte a mitad de escritura solo estropee la última:
  *   H|inicio|actividad                 empieza la grabación
- *   F|idRuta|invertida                 se sigue (o se deja de seguir) una ruta
+ *   F|idRuta|invertida|puntos          se sigue (o se deja de seguir) una ruta. Al volver al inicio, por los [puntos] que se llevaban
  *   P|lat|lon|altitud|hora|tramoNuevo  punto
  *   W|json                             waypoint
  *   E|pausa o sigue|hora               se pausa o se reanuda
@@ -32,6 +32,8 @@ class Diario(private val archivo: File) {
         val actividad: String,
         val rutaSeguida: Long?,
         val invertida: Boolean,
+        /** Se estaba volviendo al inicio por los primeros [volverPor] puntos de la grabación */
+        val volverPor: Int,
         val puntos: List<TrackPt>,
         /** Índices de los puntos que empiezan tramo (tras una pausa) */
         val cortes: Set<Int>,
@@ -44,7 +46,11 @@ class Diario(private val archivo: File) {
 
     private fun escribe(linea: String, asegurar: Boolean = false) = hilo.execute {
         runCatching {
-            val s = salida ?: FileOutputStream(archivo, true).also { salida = it }
+            val s = salida ?: run {
+                // Si la vez anterior se cortó a mitad de una línea, lo nuevo no puede pegarse a ella
+                val rota = archivo.length() > 0 && java.io.RandomAccessFile(archivo, "r").use { it.seek(it.length() - 1); it.read() != '\n'.code }
+                FileOutputStream(archivo, true).also { salida = it; if (rota) it.write('\n'.code) }
+            }
             s.write((linea + "\n").toByteArray())
             // write() basta si muere la app; sync() protege además de un apagón, pero gasta: cada 15 puntos
             if (asegurar || ++sinAsegurar >= 15) { s.fd.sync(); sinAsegurar = 0 }
@@ -59,7 +65,7 @@ class Diario(private val archivo: File) {
         escribe("H|$inicio|$actividad", true)
     }
 
-    fun ruta(id: Long?, invertida: Boolean) = escribe("F|${id ?: ""}|${if (invertida) 1 else 0}", true)
+    fun ruta(id: Long?, invertida: Boolean, volverPor: Int = 0) = escribe("F|${id ?: ""}|${if (invertida) 1 else 0}|$volverPor", true)
     fun punto(p: TrackPt, corte: Boolean) = escribe("P|${p.lat}|${p.lon}|${p.ele}|${p.time}|${if (corte) 1 else 0}")
     fun waypoint(w: Wpt) = escribe("W|" + json.encodeToString(w).replace("\n", " "), true)
     fun pausa(ms: Long) = escribe("E|pausa|$ms", true)
@@ -78,7 +84,7 @@ class Diario(private val archivo: File) {
         private val json = Json { ignoreUnknownKeys = true }
 
         fun interpreta(lineas: Sequence<String>): Sesion? {
-            var inicio = 0L; var act = "hiking"; var ruta: Long? = null; var inv = false
+            var inicio = 0L; var act = "hiking"; var ruta: Long? = null; var inv = false; var volver = 0
             val pts = ArrayList<TrackPt>(); val cortes = HashSet<Int>(); val wps = ArrayList<Wpt>()
             var pausada = false; var desde = 0L; var total = 0L; var ultima = 0L
             for (l in lineas) runCatching {
@@ -86,8 +92,8 @@ class Diario(private val archivo: File) {
                 when (c[0]) {
                     "H" -> { inicio = c[1].toLong(); act = c[2]; ultima = inicio }
                     "A" -> act = c[1]
-                    "F" -> { ruta = c[1].toLongOrNull(); inv = c[2] == "1" }
-                    "P" -> {
+                    "F" -> { ruta = c[1].toLongOrNull(); inv = c[2] == "1"; volver = c.getOrNull(3)?.toIntOrNull() ?: 0 }
+                    "P" -> if (c.size == 6 && (c[5] == "0" || c[5] == "1")) { // si no, es una línea cortada
                         val p = TrackPt(c[1].toDouble(), c[2].toDouble(), c[3].toDouble(), c[4].toLong())
                         if (c[5] == "1") cortes += pts.size
                         pts += p; ultima = maxOf(ultima, p.time)
@@ -103,7 +109,7 @@ class Diario(private val archivo: File) {
             // Los puntos anteriores a la primera altitud se anotaron con 0: heredan la primera buena
             val k = pts.indexOfFirst { it.ele != 0.0 }
             if (k > 0) for (i in 0 until k) pts[i] = pts[i].copy(ele = pts[k].ele)
-            return Sesion(inicio, act, ruta, inv, pts, cortes, wps, pausada, desde, total, ultima)
+            return Sesion(inicio, act, ruta, inv, volver, pts, cortes, wps, pausada, desde, total, ultima)
         }
     }
 }
