@@ -22,6 +22,9 @@ val pruebas = project.hasProperty("pruebas")
 /** Lo que en el iPhone se escribe aparte: el mapa de Google, la cámara de «Cimas» y el botón de los ajustes rápidos. */
 val aparte = setOf("ui/components/GoogleMapView.kt", "ui/cimas/Camara.kt", "recording/BotonRapido.kt")
 
+/** Lo que, en vez de salir de la biblioteca, sale de «compat» con el mismo nombre */
+val propios = listOf("androidx.lifecycle.viewmodel.compose.viewModel", "androidx.compose.foundation.lazy.LazyColumn", "androidx.compose.foundation.lazy.LazyRow", "androidx.compose.foundation.verticalScroll", "androidx.compose.foundation.horizontalScroll")
+
 /** Cambios de texto o de forma al copiar. Si Android cambia y alguno deja de encajar, la compilación se para y lo dice. */
 val retoques: Map<String, List<Pair<String, String>>> = mapOf(
     "data/AppDatabase.kt" to listOf(
@@ -39,10 +42,15 @@ val retoques: Map<String, List<Pair<String, String>>> = mapOf(
     "ui/trail/Editor.kt" to listOf("decorFitsSystemWindows = false" to "usePlatformInsets = false"),
     "ui/trail/TrailDetailScreen.kt" to listOf(
         "decorFitsSystemWindows = false" to "usePlatformInsets = false",
+        "Dialog({ foto = null }, DialogProperties(usePlatformDefaultWidth = false))" to "Dialog({ foto = null }, DialogProperties(usePlatformDefaultWidth = false, usePlatformInsets = false))",
         // Al bajar, la cabecera pasa de la foto a un fondo claro y la hora y la batería tienen que verse oscuras
         "lista.firstVisibleItemScrollOffset > 500 } }" to "lista.firstVisibleItemScrollOffset > 500 } }; BarraClara(pasada && !com.iparsan.maprog.ui.theme.esOscuro())",
     ),
-    "ui/components/Capas.kt" to listOf("Con los mapas de Google no" to "Con los mapas de Apple no"),
+    "ui/record/Dialogos.kt" to listOf("dismissOnClickOutside = false)" to "dismissOnClickOutside = false, usePlatformInsets = false)"),
+    "ui/components/Capas.kt" to listOf(
+        "Con los mapas de Google no" to "Con los mapas de Apple no",
+        "fun HojaCapas(onCerrar: () -> Unit) {" to "fun HojaCapas(onCerrar: () -> Unit) { BarraHoja(com.iparsan.maprog.ui.theme.esOscuro())",
+    ),
     "ui/profile/AjustesScreen.kt" to listOf("scne.es) y Google." to "scne.es) y Apple."),
     "ui/tresd/TresDScreen.kt" to listOf(
         "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) {" to "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) : android.webkit.Puente3D {",
@@ -77,7 +85,7 @@ val comparteCodigo = tasks.register("comparteCodigo") {
             var t = f.readText()
             sobran.remove(r)?.forEach { (a, b) -> check(a in t) { "$r ha cambiado en Android y ya no contiene: $a\nHay que revisar los retoques de iphone/build.gradle.kts" }; t = t.replace(a, b) }
             // En la misma línea, para que los errores digan el número de línea del archivo de Android
-            t = t.replaceFirst(Regex("(?m)^(package .+)$"), "\$1; import compat.*").replace("import androidx.lifecycle.viewmodel.compose.viewModel\n", "\n")
+            t = t.replaceFirst(Regex("(?m)^(package .+)$"), "\$1; import compat.*").let { x -> propios.fold(x) { y, i -> y.replace("import $i\n", "\n") } }
             d.resolve(r).apply { parentFile.mkdirs(); writeText(t) }
         }
         check(sobran.isEmpty()) { "Ya no existen en Android: ${sobran.keys}" }

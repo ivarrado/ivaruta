@@ -87,9 +87,10 @@ final class Recorrido: XCTestCase {
         punto(0.5, 0.55).doubleTap(); espera(1); punto(0.5, 0.55).doubleTap(); espera(6); foto("07-mapa-cerca")
         punto(0.7, 0.6).press(forDuration: 0.05, thenDragTo: punto(0.3, 0.4)); espera(5); foto("07-mapa-movido")
         toca("Elegir mapa"); espera(2); foto("07-capas")
-        if hay("Apple Maps").exists { hay("Apple Maps").tap(); espera(2); punto(0.5, 0.08).tap(); espera(8); foto("07-apple") }
-        toca("Elegir mapa"); espera(2); hay("Topográfico IGN").tap(); espera(1); punto(0.5, 0.08).tap(); espera(7); foto("07-topo")
-        toca("Elegir mapa"); espera(2); hay("Foto aérea").tap()
+        // Lo que se toca es la muestra, que está encima del nombre
+        func capa(_ n: String, _ f: String) { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5); punto(0.5, 0.03).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.6)); espera(8); foto(f) }
+        capa("Apple Maps", "07-apple"); toca("Elegir mapa"); espera(2); capa("Apple Satélite", "07-apple-satelite")
+        toca("Elegir mapa"); espera(2); capa("Topográfico IGN", "07-topo"); toca("Elegir mapa"); espera(2); capa("Foto aérea", "07-foto")
     }
 
     func test08_ficha_mapa() {
@@ -120,8 +121,8 @@ final class Recorrido: XCTestCase {
         anda(4); foto("11-antes"); toca("Empezar a grabar"); espera(1); permite(); anda(45); foto("11-grabando")
         XCUIDevice.shared.press(.home); anda(25, desde: 45); foto("11-fuera"); app.activate(); espera(4); foto("11-vuelta")
         toca("Perfil"); espera(2); foto("11-perfil"); toca("Punto"); espera(3); foto("11-punto"); if hay("Guardar punto").exists { hay("Guardar punto").tap() }; espera(2)
-        toca("SOS"); espera(2); foto("11-sos"); punto(0.5, 0.1).tap(); espera(1.5)
-        toca("Terminar"); espera(4); foto("11-guardar"); toca("Guardar"); espera(7); foto("11-guardada")
+        toca("Emergencia"); espera(2); foto("11-sos"); punto(0.5, 0.1).tap(); espera(1.5)
+        toca("Terminar"); espera(4); foto("11-guardar"); app.swipeUp(); espera(1.5); foto("11-guardar-abajo"); toca("Guardar"); espera(7); foto("11-guardada")
         app.terminate(); abre("profile"); espera(5); foto("11-mis-rutas"); app.terminate(); abre("numeros"); espera(6); foto("11-numeros"); app.terminate()
     }
 
@@ -131,6 +132,12 @@ final class Recorrido: XCTestCase {
 
     func test13_cimas() {
         abre("cimas"); espera(4); if hay("Permitir ubicación").exists { hay("Permitir ubicación").tap(); permite() }; anda(2); espera(20); foto("13-cimas"); app.terminate()
+    }
+
+    /// Un GPX que llega de fuera, como al abrirlo desde Archivos, Correo o WhatsApp
+    func test15_gpx() {
+        app.launchEnvironment["IVARUTA_GPX"] = "<?xml version=\"1.0\"?><gpx version=\"1.1\" creator=\"prueba\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>Prueba de Monachil</name><trkseg>" + (0..<60).map { "<trkpt lat=\"\(37.13 + Double($0) * 0.0004)\" lon=\"\(-3.53 + Double($0 % 20) * 0.0003)\"><ele>\(800 + $0 * 7)</ele></trkpt>" }.joined() + "</trkseg></trk></gpx>"
+        abre("profile"); espera(9); foto("15-gpx"); app.swipeUp(); espera(2); foto("15-gpx-abajo"); app.terminate(); app.launchEnvironment["IVARUTA_GPX"] = nil
     }
 
     func test14_otras() {

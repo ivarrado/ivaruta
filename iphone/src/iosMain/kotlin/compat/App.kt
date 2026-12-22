@@ -33,7 +33,7 @@ object App {
     /** Compilación de pruebas (simulador): se puede abrir una pantalla concreta y fingir cosas */
     val enPruebas: Boolean = BuildConfig.DEBUG
     private lateinit var actividad: MainActivity
-    private var cambiaBarra: ((Boolean) -> Unit)? = null; private var clara = false
+    private var cambiaBarra: ((Boolean) -> Unit)? = null; internal var clara = false; private set
 
     fun arranca() {
         Modelos.fabrica[ExploreViewModel::class] = { ExploreViewModel(it) }
@@ -50,6 +50,7 @@ object App {
         val ruta = if (enPruebas) NSProcessInfo.processInfo.environment["IVARUTA_RUTA"] as? String else null
         actividad.intent = ruta?.let { Intent("prueba.RUTA").putExtra("ruta", it) }
         actividad.onCreate(null as Bundle?)
+        if (enPruebas) (NSProcessInfo.processInfo.environment["IVARUTA_GPX"] as? String)?.let { val f = java.io.File(platform.Foundation.NSTemporaryDirectory(), "prueba.gpx"); f.writeText(it); luego(3000) { abreUrl(NSURL.fileURLWithPath(f.path)) } }
     }
 
     /** La pantalla de la app. [barra]: recibe true cuando la hora y la batería tienen que verse oscuras. */

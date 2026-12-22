@@ -127,7 +127,9 @@ class LocationManager internal constructor() {
         // iOS avisa cada segundo: a cada oyente se le pasa solo cuando toca, como hace Android
         for (o in oyentes.toList()) {
             val d = o.donde
-            if (d != null && (l.time - o.ultimo < o.cada - 300 || com.iparsan.maprog.util.TrackMath.distance(d.latitude, d.longitude, l.latitude, l.longitude) < o.metros)) continue
+            // Quieto, iOS repite el mismo sitio exacto: si no se dejara pasar alguno, parecería que se ha perdido la señal
+            val dt = l.time - o.ultimo
+            if (d != null && (dt < o.cada - 300 || dt < 10_000 && com.iparsan.maprog.util.TrackMath.distance(d.latitude, d.longitude, l.latitude, l.longitude) < o.metros)) continue
             o.ultimo = l.time; o.donde = l; o.o.onLocationChanged(l)
         }
     }
