@@ -1,0 +1,64 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+package compat
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.window.ComposeUIViewController
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
+import com.iparsan.maprog.BuildConfig
+import com.iparsan.maprog.MaprogApp
+import com.iparsan.maprog.recording.RecordingService
+import com.iparsan.maprog.ui.MainActivity
+import com.iparsan.maprog.ui.cimas.CimasViewModel
+import com.iparsan.maprog.ui.explore.ExploreViewModel
+import com.iparsan.maprog.ui.plan.PlanViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.plugins.UserAgent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSURL
+import platform.UIKit.UIViewController
+
+/** El arranque en el iPhone. Lo llama el código Swift de iphone/App, que solo pone la ventana. */
+object App {
+    /** Compilación de pruebas (simulador): se puede abrir una pantalla concreta y fingir cosas */
+    val enPruebas: Boolean = BuildConfig.DEBUG
+    private lateinit var actividad: MainActivity
+    private var cambiaBarra: ((Boolean) -> Unit)? = null; private var clara = false
+
+    fun arranca() {
+        Modelos.fabrica[ExploreViewModel::class] = { ExploreViewModel(it) }
+        Modelos.fabrica[PlanViewModel::class] = { PlanViewModel(it) }
+        Modelos.fabrica[CimasViewModel::class] = { CimasViewModel(it) }
+        android.app.Service.fabrica[RecordingService::class] = { RecordingService() }
+        SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient(Darwin) { install(UserAgent) { agent = MaprogApp.USER_AGENT } } })) }.crossfade(true).build() }
+        Avisos.prepara(); MaprogApp().onCreate()
+        CoroutineScope(Dispatchers.IO).launch { runCatching { org.osmdroid.tileprovider.modules.SqlTileWriter.recorta() } }
+        actividad = MainActivity()
+        val ruta = if (enPruebas) NSProcessInfo.processInfo.environment["IVARUTA_RUTA"] as? String else null
+        actividad.intent = ruta?.let { Intent("prueba.RUTA").putExtra("ruta", it) }
+        actividad.onCreate(null as Bundle?)
+    }
+
+    /** La pantalla de la app. [barra]: recibe true cuando la hora y la batería tienen que verse oscuras. */
+    fun pantalla(barra: (Boolean) -> Unit): UIViewController { cambiaBarra = barra; barra(clara); return ComposeUIViewController { CompositionLocalProvider(LocalActivity provides actividad) { actividad.contenido() } } }
+    internal fun barraClara(si: Boolean) { clara = si; cambiaBarra?.invoke(si) }
+
+    fun alFrente() = actividad.onStart()
+    fun abre(i: Intent) = enPantalla { actividad.onNewIntent(i) }
+    /** Un archivo que manda otra app o un enlace «ivaruta://ruta?id=…» */
+    fun abreUrl(u: NSURL) = abre(Intent(Intent.ACTION_VIEW, if (u.scheme == "ivaruta") Uri.parse("https://ivaruta.app/" + (u.absoluteString ?: "").substringAfter("://")) else Uri.de(u)))
+    fun atajoGrabar() = abre(Intent(MainActivity.ACTION_GRABAR))
+
+    /** iOS cambia de sitio la carpeta de la app cada vez que se actualiza: una ruta guardada antes se pasa a la de ahora. */
+    fun alDia(p: String): String { for (c in listOf("/Library/Application Support", "/Library/Caches")) { val i = p.indexOf(c); if (i > 0 && "/Containers/Data/Application/" in p) return (platform.Foundation.NSHomeDirectory() + p.substring(i)) }; return p }
+}

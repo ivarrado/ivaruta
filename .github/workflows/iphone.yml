@@ -1,0 +1,85 @@
+name: iPhone
+
+on:
+  push:
+    branches: [iphone]
+    paths: ['iphone/**', 'app/src/**', 'app/build.gradle.kts', 'supabase.properties', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: iphone
+
+jobs:
+  # Prueba la app en un iPhone 16 simulado y guarda las capturas
+  pruebas:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with: { path: ~/.konan, key: konan-2.4.21 }
+      - name: Xcode y simuladores
+        run: |
+          ls -d /Applications/Xcode*.app; xcodebuild -version
+          xcrun simctl list devices available | grep -E "iOS|iPhone 1[67]" | head -40
+      - name: Pruebas de cálculo
+        run: chmod +x gradlew && ./gradlew iosSimulatorArm64Test --stacktrace
+      - name: Compilar para el simulador
+        run: |
+          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 build-for-testing CODE_SIGNING_ALLOWED=NO > xcode.log 2>&1 || { grep -E "error|warning: Kotlin|e: " xcode.log | head -60; tail -40 xcode.log; exit 1; }
+      - name: Recorrer la app
+        env:
+          TEST_RUNNER_CAPTURAS: ${{ github.workspace }}/iphone/capturas
+        run: |
+          mkdir -p capturas
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; l=[(k,x['udid'],x['name']) for k,v in d.items() if 'iOS' in k for x in v]; s=[t for t in l if t[2]=='iPhone 16'] or [t for t in l if t[2].startswith('iPhone 1')]; print(sorted(s)[-1][1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+          xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLanguages -array es-ES
+          xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLocale -string es_ES
+          xcrun simctl shutdown $ID; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
+          xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Ivaruta"' > capturas/registro.txt 2>/dev/null &
+          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO test-without-building 2>&1 | tee pruebas.log | grep -E "Test Case|error:|\*\*" ; R=${PIPESTATUS[0]}
+          cp ~/Library/Logs/DiagnosticReports/*Ivaruta* capturas/ 2>/dev/null || true
+          exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: |
+            iphone/capturas
+            iphone/pruebas.log
+            iphone/build/reports/tests
+
+  # El archivo que se instala con SideStore. Va sin firmar: lo firma SideStore con el Apple ID de cada uno
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with: { path: ~/.konan, key: konan-2.4.21 }
+      - name: Compilar
+        run: |
+          chmod +x gradlew
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' ../app/build.gradle.kts | head -1)
+          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=$V CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER > xcode.log 2>&1 || { grep -E "error|e: " xcode.log | head -60; tail -40 xcode.log; exit 1; }
+          mkdir -p Payload && cp -R dd/Build/Products/Release-iphoneos/Ivaruta.app Payload/ && zip -qry Ivaruta.ipa Payload && ls -la Ivaruta.ipa && du -sh Payload/Ivaruta.app
+          plutil -p Payload/Ivaruta.app/Info.plist | grep -E "Version|Identifier|MinimumOS"
+      - uses: actions/upload-artifact@v4
+        with: { name: Ivaruta-ipa, path: iphone/Ivaruta.ipa }

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>es</string>
+	<key>CFBundleLocalizations</key><array><string>es</string></array>
+	<key>CFBundleDisplayName</key><string>Ivaruta</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Ivaruta</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/><key>UISceneConfigurations</key><dict/></dict>
+	<key>UILaunchScreen</key><dict><key>UIColorName</key><string>Pinsapo</string><key>UIImageName</key><string>Arranque</string></dict>
+	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UIAppFonts</key><array><string>res/font/barlow_medium.ttf</string></array>
+
+	<!-- Grabar con la pantalla apagada y los avisos hablados -->
+	<key>UIBackgroundModes</key><array><string>location</string><string>audio</string></array>
+	<key>NSLocationWhenInUseUsageDescription</key><string>Para enseñarte las rutas que tienes cerca y grabar tu recorrido, también con la pantalla apagada. Se queda en tu móvil si no lo publicas.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Para grabar tu recorrido también con la pantalla apagada. Se queda en tu móvil si no lo publicas.</string>
+	<key>NSMotionUsageDescription</key><string>Para saber hacia dónde miras en «Cimas» y medir mejor lo que subes con el barómetro.</string>
+	<key>NSCameraUsageDescription</key><string>Para poner el nombre a las montañas que ves y hacer fotos de los puntos de tu ruta.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>Para guardar en tus fotos la imagen de la ruta que compartes.</string>
+	<key>LSApplicationQueriesSchemes</key><array><string>tel</string></array>
+
+	<!-- Mantener pulsado el icono: «Grabar ruta» -->
+	<key>UIApplicationShortcutItems</key>
+	<array><dict><key>UIApplicationShortcutItemType</key><string>grabar</string><key>UIApplicationShortcutItemTitle</key><string>Grabar ruta</string><key>UIApplicationShortcutItemIconSymbolName</key><string>record.circle</string></dict></array>
+
+	<!-- Abrir archivos GPX (y ZIP con varios) desde otras apps -->
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict><key>CFBundleTypeName</key><string>Ruta GPX</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Owner</string><key>LSItemContentTypes</key><array><string>com.topografix.gpx</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>ZIP con rutas</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.zip-archive</string><string>public.xml</string></array></dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array><dict><key>UTTypeIdentifier</key><string>com.topografix.gpx</string><key>UTTypeDescription</key><string>Ruta GPX</string><key>UTTypeConformsTo</key><array><string>public.xml</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>gpx</string></array><key>public.mime-type</key><array><string>application/gpx+xml</string><string>application/gpx</string></array></dict></dict></array>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>app.ivaruta</string><key>CFBundleURLSchemes</key><array><string>ivaruta</string></array></dict></array>
+</dict>
+</plist>

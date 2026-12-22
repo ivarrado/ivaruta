@@ -1,0 +1,4 @@
+@file:Suppress("unused")
+package android.provider
+object Settings { const val ACTION_APPLICATION_DETAILS_SETTINGS = "AJUSTES"; const val ACTION_LOCATION_SOURCE_SETTINGS = "AJUSTES"; const val ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION = "AJUSTES"; const val ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION = "AJUSTES"; const val ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = "AJUSTES" }
+object OpenableColumns { const val DISPLAY_NAME = "nombre" }
