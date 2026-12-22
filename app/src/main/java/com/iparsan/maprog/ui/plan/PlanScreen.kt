@@ -171,7 +171,7 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
                         listOfNotNull(senalado?.let { MapPin(it.lat, it.lon, "", Marca.Lupa) })
                 }
                 OsmMap(
-                    Modifier.fillMaxSize(), layer = MapPrefs.layer.let { if (it.isGoogle) com.iparsan.maprog.ui.components.MapLayer.IGN_ORTO else it }, lines = if (recorrido.size > 1) listOf(trackLine(recorrido)) else emptyList(), pins = pines,
+                    Modifier.fillMaxSize(), layer = MapPrefs.layer, lines = if (recorrido.size > 1) listOf(trackLine(recorrido)) else emptyList(), pins = pines,
                     myLat = yo?.first, myLon = yo?.second, fitTo = encaja, initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 14.5 else 6.3,
                     onArrastre = { movido = true },
                     onToque = { a, b -> movido = true; val i = vm.elegido; if (i != null) vm.mueve(i, a, b) else vm.marca(a, b) },

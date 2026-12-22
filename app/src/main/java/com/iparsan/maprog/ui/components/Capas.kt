@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Map
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -38,7 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -198,11 +201,48 @@ private fun Muestra(l: MapLayer, si: Boolean, modifier: Modifier, onClick: () ->
                 if (f != null) {
                     AsyncImage(f.getTileURLString(MUESTRA), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     if (l == MapLayer.IGN_ORTO) AsyncImage(IgnNombres.getTileURLString(MUESTRA), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                } else Icon(Icons.Filled.Map, null, Modifier.size(30.dp).align(Alignment.Center), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                } else MuestraDibujada(l)
             }
         }
         Text(l.label, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.titleSmall, color = if (si) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(l.detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Los mapas de Google no se pueden guardar como imagen: su muestra es un dibujo parecido a cada estilo. */
+@Composable
+private fun MuestraDibujada(l: MapLayer) = Canvas(Modifier.fillMaxSize()) {
+    val w = size.width; val h = size.height
+    fun camino(vararg p: Float) = Path().apply { moveTo(p[0] * w, p[1] * h); for (i in 2 until p.size step 4) quadraticTo(p[i] * w, p[i + 1] * h, p[i + 2] * w, p[i + 3] * h) }
+    fun mancha(vararg p: Float) = Path().apply { moveTo(p[0] * w, p[1] * h); for (i in 2 until p.size step 2) lineTo(p[i] * w, p[i + 1] * h); close() }
+    fun via(p: Path, color: Color, ancho: Float, borde: Color? = null) {
+        if (borde != null) drawPath(p, borde, style = Stroke((ancho + 1.5f).dp.toPx(), cap = StrokeCap.Round))
+        drawPath(p, color, style = Stroke(ancho.dp.toPx(), cap = StrokeCap.Round))
+    }
+    val calles = listOf(camino(-0.05f, 0.3f, 0.4f, 0.34f, 1.05f, 0.16f), camino(0.28f, -0.05f, 0.36f, 0.5f, 0.2f, 1.05f), camino(0.72f, -0.05f, 0.66f, 0.5f, 0.86f, 1.05f), camino(-0.05f, 0.78f, 0.4f, 0.7f, 1.05f, 0.84f))
+    val principal = camino(-0.05f, 0.62f, 0.45f, 0.62f, 1.05f, 0.36f)
+    when (l) {
+        MapLayer.GOOGLE_SAT -> {
+            drawRect(Color(0xFF4A5A3C))
+            drawPath(mancha(0f, 0f, 0.42f, 0f, 0.34f, 0.32f, 0f, 0.4f), Color(0xFF6E6847)); drawPath(mancha(0.5f, 0f, 1f, 0f, 1f, 0.3f, 0.6f, 0.38f), Color(0xFF33472F))
+            drawPath(mancha(0f, 0.66f, 0.3f, 0.62f, 0.36f, 1f, 0f, 1f), Color(0xFF3B4D33)); drawPath(mancha(0.5f, 0.68f, 1f, 0.5f, 1f, 1f, 0.56f, 1f), Color(0xFF7A7150))
+            calles.forEach { via(it, Color(0xB3D8D2BD), 1.2f) }; via(principal, Color(0xFFF2DFA0), 2.2f)
+        }
+        MapLayer.GOOGLE_TERRAIN -> {
+            drawRect(Color(0xFFE4EDDC))
+            for (i in 0..5) {
+                val r = 0.62f - i * 0.1f
+                drawOval(Color(0xFF6F8F63).copy(alpha = 0.12f + i * 0.02f), Offset((0.58f - r * 0.8f) * w, (0.46f - r * 0.75f) * h), Size(r * 1.6f * w, r * 1.5f * h))
+                drawOval(Color(0xFF7E9A70), Offset((0.58f - r * 0.8f) * w, (0.46f - r * 0.75f) * h), Size(r * 1.6f * w, r * 1.5f * h), style = Stroke(0.8.dp.toPx()))
+            }
+            via(camino(-0.05f, 0.9f, 0.3f, 0.6f, 0.2f, -0.05f), Color(0xFF9CCBEA), 2.5f); via(camino(-0.05f, 0.7f, 0.5f, 1.05f, 1.05f, 0.8f), Color.White, 2.5f, Color(0xFFB9C4B2))
+        }
+        else -> {
+            drawRect(Color(0xFFEDEFEA))
+            drawPath(mancha(0.4f, 0.36f, 0.66f, 0.3f, 0.7f, 0.5f, 0.38f, 0.58f), Color(0xFFC5E5C1)); drawPath(mancha(0f, 0.8f, 0.26f, 0.78f, 0.22f, 1f, 0f, 1f), Color(0xFFC5E5C1))
+            via(camino(0.9f, -0.05f, 0.8f, 0.5f, 1.05f, 0.7f), Color(0xFF9FD0F0), 6f)
+            calles.forEach { via(it, Color.White, 3f, Color(0xFFCDD2CC)) }; via(principal, Color(0xFFFFD978), 4f, Color(0xFFE0A93B))
+        }
     }
 }
 

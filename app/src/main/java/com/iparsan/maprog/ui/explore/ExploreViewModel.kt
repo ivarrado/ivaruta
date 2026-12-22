@@ -21,6 +21,8 @@ import com.iparsan.maprog.util.Vista
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -196,6 +198,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
             val p = Social.pagina(q, 0, cuantas)
             rutas = p.rutas; quedan = p.quedan; siguiente = p.siguiente; guardadas = false
             personas = if (q.text.length >= 3) runCatching { Social.searchPeople(q.text) }.getOrDefault(emptyList()) else emptyList()
+            currentCoroutineContext().ensureActive() // una búsqueda cortada no toca lo que está haciendo la siguiente
             if (q.text.isEmpty() && q.bbox == null && q.ids == null && p.rutas.isNotEmpty()) escribeCopia(p.rutas)
             cargando = false
         } catch (e: CancellationException) {

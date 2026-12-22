@@ -77,7 +77,15 @@ internal fun GoogleMapView(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { GoogleHolder() }
-    val mapView = remember { MapView(context).apply { onCreate(null) } }
+    val mapView = remember {
+        object : MapView(context) {
+            // Dentro de una página que se desliza, el gesto es del mapa (salvo en las miniaturas)
+            override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+                if (interactivo && e.actionMasked == android.view.MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+                return super.dispatchTouchEvent(e)
+            }
+        }.apply { onCreate(null) }
+    }
 
     val params = GoogleParams(mapType, esOscuro(), lines, pins, myLat, myLon, yo, giro, fitTo, follow, showCompass, onMapMoved, onArrastre, onToque, onPulsacion)
 
@@ -109,6 +117,8 @@ internal fun GoogleMapView(
         factory = {
             mapView.getMapAsync { g ->
                 holder.map = g
+                // Lo primero, para que no pise el sitio al que haya que ir
+                g.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(initialCenter.latitude, initialCenter.longitude), initialZoom.toFloat()))
                 // Sin los botones de zoom de Google: se usan los + y − de Ivaruta
                 if (!interactivo) g.uiSettings.setAllGesturesEnabled(false)
                 g.uiSettings.isZoomControlsEnabled = false
@@ -122,15 +132,22 @@ internal fun GoogleMapView(
                         f((mapView.width / d).toDouble(), (mapView.height / d).toDouble())?.let { v -> g.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.lat, v.lon), v.zoom.toFloat()), 550, null) }
                     }
                     g.setOnMapClickListener { p -> holder.params?.onToque?.invoke(p.latitude, p.longitude) }
+                    // Los comercios y edificios de Google se quedan con el toque: aquí un toque es siempre un toque en el mapa
+                    g.setOnPoiClickListener { p -> holder.params?.onToque?.invoke(p.latLng.latitude, p.latLng.longitude) }
+                    g.isIndoorEnabled = false
+                    g.setOnMarkerDragListener(object : GoogleMap.OnMarkerDragListener {
+                        override fun onMarkerDragStart(m: com.google.android.gms.maps.model.Marker) { mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+                        override fun onMarkerDrag(m: com.google.android.gms.maps.model.Marker) {}
+                        override fun onMarkerDragEnd(m: com.google.android.gms.maps.model.Marker) {
+                            val pin = holder.pinDe(m) ?: return; val a = m.position
+                            // Vuelve a su sitio hasta que se sepa el camino: si no lo hay, el punto no se mueve
+                            m.position = LatLng(pin.lat, pin.lon); pin.onMueve?.invoke(a.latitude, a.longitude)
+                        }
+                    })
                     g.setOnMapLongClickListener { p -> holder.params?.onPulsacion?.invoke(p.latitude, p.longitude) }
                 }
                 g.setOnCameraMoveStartedListener { if (it == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) holder.params?.onArrastre?.invoke() }
                 g.uiSettings.isMapToolbarEnabled = false
-                g.moveCamera(
-                    CameraUpdateFactory.newLatLngZoom(
-                        LatLng(initialCenter.latitude, initialCenter.longitude), initialZoom.toFloat(),
-                    ),
-                )
                 g.setOnMarkerClickListener { m ->
                     val pin = holder.pinDe(m)
                     if (pin?.onClick != null) { pin.onClick.invoke(); true } else false
@@ -225,7 +242,7 @@ private class GoogleHolder {
         quiero.entries.forEachIndexed { i, (k, pin) ->
             val m = marcas[k]?.first ?: g.addMarker(
                 MarkerOptions().position(LatLng(pin.lat, pin.lon)).title(pin.title)
-                    .anchor(0.5f, if (pin.marca is Marca.Gota) 1f else 0.5f).icon(icon(pin.marca)),
+                    .anchor(0.5f, if (pin.marca is Marca.Gota) 1f else 0.5f).icon(icon(pin.marca)).draggable(pin.onMueve != null),
             ) ?: return@forEachIndexed
             // Los últimos, encima (el elegido va el último)
             m.zIndex = i / 1000f; marcas[k] = m to pin

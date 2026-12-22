@@ -214,4 +214,13 @@ class RevisionAndroidTest {
         s.destroy()
         assertTrue(shadowOf(lm).getLocationUpdateListeners("gps").isEmpty() && shadowOf(lm).getLocationUpdateListeners("network").isEmpty())
     }
+
+    @Test fun `lo que se pide antes de que el mapa este listo se hace al estarlo`() {
+        val z = com.iparsan.maprog.ui.components.MapZoom; val idas = ArrayList<com.iparsan.maprog.util.Vista?>(); val mas = {}
+        z.va(37.18, -3.6, 14.5)
+        z.attach(mas, {}, {}) { idas += it(400.0, 800.0) }
+        assertEquals(37.18, idas.single()!!.lat, 1e-9)
+        z.va(37.0, -3.0, 12.0); assertEquals(2, idas.size)
+        z.detach(mas); z.attach(mas, {}, {}) { idas += it(400.0, 800.0) }; assertEquals(2, idas.size); z.detach(mas)
+    }
 }

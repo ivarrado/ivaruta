@@ -17,6 +17,8 @@ import com.iparsan.maprog.util.TrackStats
 import com.iparsan.maprog.ui.components.Connectivity
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Un trozo entre dos puntos marcados. */
@@ -67,7 +69,8 @@ class PlanViewModel(private val app: Application) : AndroidViewModel(app) {
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Rutero.SinCamino) { aviso = e.message }
             catch (e: Exception) { aviso = if (Connectivity.online.value) "El servidor de caminos no responde. Prueba dentro de un rato o traza en línea recta." else "Para seguir los caminos hace falta conexión. En línea recta funciona sin ella." }
-            finally { if (enCola.size <= 1) trabajando = false }
+            // Solo el último de la cola lo da por acabado
+            finally { if (trabajo == null || trabajo === currentCoroutineContext()[Job]) trabajando = false }
         }
         enCola += j; j.invokeOnCompletion { viewModelScope.launch { enCola -= j } }
         trabajo = j; j.start()
@@ -75,7 +78,10 @@ class PlanViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private suspend fun une(a: TrackPt, b: TrackPt, m: Modo): Tramo {
         val p = Rutero.tramo(a, b, m)
-        return Tramo(m, if (m == Modo.RECTA) runCatching { Terreno.conAltura(p) }.getOrDefault(p) else p)
+        val alto = if (m == Modo.RECTA) runCatching { Terreno.conAltura(p) }.getOrDefault(p) else p
+        // Si mientras tanto se ha pulsado «Borrar», aquí se para: si no, el tramo volvía a aparecer en el mapa vacío
+        currentCoroutineContext().ensureActive()
+        return Tramo(m, alto)
     }
 
     fun marca(lat: Double, lon: Double) = calcula {

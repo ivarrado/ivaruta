@@ -151,15 +151,21 @@ object MapZoom {
     /** Cuánto está girado el mapa que se ve, en grados: el rumbo que queda arriba (0 = norte) */
     var giro by mutableFloatStateOf(0f)
         internal set
+    /** Lo que se ha pedido antes de que el mapa estuviera listo: el de Google tarda un momento en estarlo */
+    private var pendiente: Pair<Long, (Double, Double) -> Vista?>? = null
     /** Lleva el mapa a la vista que se calcule con su ancho y su alto en dp */
     private var lleva: (((Double, Double) -> Vista?) -> Unit)? = null
 
-    internal fun attach(zIn: () -> Unit, zOut: () -> Unit, alNorte: () -> Unit, va: ((Double, Double) -> Vista?) -> Unit) { zoomIn = zIn; zoomOut = zOut; norte = alNorte; lleva = va }
+    internal fun attach(zIn: () -> Unit, zOut: () -> Unit, alNorte: () -> Unit, va: ((Double, Double) -> Vista?) -> Unit) {
+        zoomIn = zIn; zoomOut = zOut; norte = alNorte; lleva = va
+        pendiente?.let { (t, f) -> if (System.currentTimeMillis() - t < 10_000) va(f) }; pendiente = null
+    }
+    private fun pide(f: (Double, Double) -> Vista?) { lleva?.invoke(f) ?: run { pendiente = System.currentTimeMillis() to f } }
     internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null; norte = null; lleva = null; giro = 0f } }
 
     /** Mueve el mapa hasta que se vean todos los puntos, dejando libre lo que tapan los botones ([arriba]) y las tarjetas ([abajo]). */
-    fun encuadra(puntos: List<Pair<Double, Double>>, arriba: Double, abajo: Double, zoomMax: Double = 15.5) { lleva?.invoke { w, h -> Encuadre.de(puntos, w, h, arriba, abajo, zoomMax = zoomMax) } }
-    fun va(lat: Double, lon: Double, zoom: Double) { lleva?.invoke { _, _ -> Vista(lat, lon, zoom) } }
+    fun encuadra(puntos: List<Pair<Double, Double>>, arriba: Double, abajo: Double, zoomMax: Double = 15.5) { pide { w, h -> Encuadre.de(puntos, w, h, arriba, abajo, zoomMax = zoomMax) } }
+    fun va(lat: Double, lon: Double, zoom: Double) { pide { _, _ -> Vista(lat, lon, zoom) } }
 }
 
 /** Una línea a pintar en el mapa. Lleva un borde blanco para que se distinga sobre cualquier mapa. */
@@ -172,7 +178,7 @@ data class MapPin(
     val title: String,
     val marca: Marca,
     val onClick: (() -> Unit)? = null,
-    /** Si se puede arrastrar: dónde ha quedado (solo en los mapas libres) */
+    /** Si se puede arrastrar: dónde ha quedado */
     val onMueve: ((Double, Double) -> Unit)? = null,
 )
 
@@ -218,14 +224,19 @@ fun OsmMap(
     girado[0] = g ?: Double.NaN
     // La flecha se dibuja derecha respecto a la pantalla: con el mapa girado hay que descontar el giro
     val yo = if (myLat != null && myLon != null) Marca.Posicion(PositionBlue.toArgb(), rumbo?.let { (((it - (g ?: 0.0)).mod(360.0)) / 10).toInt() * 10 }) else null
+    // Al pasar de un mapa libre a uno de Google (o al revés) se sigue viendo el mismo sitio
+    val vista = remember { arrayOfNulls<Vista>(1) }
+    val avisa by rememberUpdatedState(onMapMoved)
+    val alMover = remember { { b: BoundingBox, z: Double -> vista[0] = Vista(b.centerLatitude, b.centerLongitude, z); avisa?.invoke(b, z); Unit } }
+    val centro = vista[0]?.let { GeoPoint(it.lat, it.lon) } ?: initialCenter; val zoom = vista[0]?.zoom ?: initialZoom
     Box(modifier.clipToBounds()) {
         if (useGoogle) GoogleMapView(
             Modifier.matchParentSize(), layer.googleType, lines, pins, myLat, myLon, yo, g, fitTo, follow, showCompass, interactivo,
-            initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion,
+            centro, zoom, alMover, onArrastre, onToque, onPulsacion,
         ) else {
             OsmdroidMap(
                 Modifier.matchParentSize(), layer, lines, pins, myLat, myLon, yo, g, fitTo, follow, showCompass, interactivo,
-                initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion, if (interactivo) MapPrefs.encima else emptySet(),
+                centro, zoom, alMover, onArrastre, onToque, onPulsacion, if (interactivo) MapPrefs.encima else emptySet(),
             )
             val extras = if (interactivo) MapPrefs.encima else emptySet()
             (listOfNotNull(layer.credits) + extras.mapNotNull { it.credito }.distinct()).joinToString(", ").takeIf { it.isNotEmpty() }?.let {
