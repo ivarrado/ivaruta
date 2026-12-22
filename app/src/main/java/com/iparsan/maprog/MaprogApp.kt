@@ -54,6 +54,9 @@ class MaprogApp : Application(), ImageLoaderFactory {
                 repo.loadLocal(id)?.let { t -> Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints, t.activity), invertida) }
             }
             runCatching { repo.completaTrazos() }
+            // Se cierran los enlaces en directo que se quedaron abiertos por falta de cobertura, o de una grabación que ya no existe
+            if (!Recorder.state.value.active) runCatching { EnVivo.termina(this@MaprogApp) }
+            runCatching { EnVivo.cierraPendientes(this@MaprogApp) }
         }
         atajo()
     }

@@ -70,6 +70,7 @@ h2{font-size:32px;margin:56px 0 18px}
     <ul class="cifras" id="cifras"></ul>
     <div class="acciones">
       <a class="boton" id="abrir" hidden>Abrir en la app</a>
+      <a class="boton papel" id="tresd">Verla en 3D</a>
       <button class="boton papel" id="gpx">Descargar el GPX</button>
       <button class="boton papel" id="compartir" hidden>Compartir</button>
     </div>
@@ -143,6 +144,7 @@ async function inicia() {
     $("abrir").hidden = false;
     $("abrir").href = `intent://ivaruta.app/ruta/?id=${id}#Intent;scheme=https;package=com.iparsan.maprog;S.browser_fallback_url=${encodeURIComponent("https://ivaruta.app/#instalar")};end`;
   }
+  $("tresd").href = `/3d/?id=${id}`;
   $("gpx").onclick = () => {
     const x = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Ivaruta - https://ivaruta.app" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${xml(t.name)}</name><desc>${xml([t.description, t.attribution].filter(Boolean).join(" "))}</desc><link href="https://ivaruta.app/ruta/?id=${id}"/></metadata>\n`
       + (g.waypoints ?? []).map((w) => `<wpt lat="${+w.lat}" lon="${+w.lon}"><ele>${+(w.ele ?? 0)}</ele><name>${xml(w.name)}</name><type>${xml(w.type)}</type></wpt>\n`).join("")

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ruta en 3D | Ivaruta</title>
+<meta name="description" content="Vuela por encima de la ruta, con el relieve y la foto aérea.">
+<meta name="theme-color" content="#0F3D3A">
+<meta property="og:title" content="Mira esta ruta en 3D">
+<meta property="og:image" content="https://ivaruta.app/img/portada.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/lib/tresd/maplibre-gl.css">
+<style>
+html,body{height:100%;margin:0;overflow:hidden;background:#0F3D3A;color:#fff}
+#mapa{position:fixed;inset:0}
+#volver{position:fixed;top:16px;left:16px;z-index:2}
+#mandos{position:fixed;z-index:2;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom));width:min(620px,calc(100vw - 32px));box-sizing:border-box;background:rgb(15 61 58/.93);border-radius:20px;padding:16px 20px 12px}
+#mandos h1{font-size:22px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila{display:flex;align-items:center;gap:22px;margin:10px 0 4px;flex-wrap:wrap}
+.fila b{font:700 26px/1 var(--cifra);display:block}.fila span{font-size:14px;color:#DCEBE8}
+#mandos input{width:100%;accent-color:#FFC42E}
+#mandos small{color:#B9D0CC;font-size:13px}
+#aviso{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;font-size:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="mapa" aria-label="Ruta en tres dimensiones"></div>
+<a class="boton papel" id="volver" href="/">Volver a la ruta</a>
+<p id="aviso" role="status">Cargando el relieve</p>
+<div id="mandos" hidden>
+  <h1 id="titulo"></h1>
+  <div class="fila"><button class="boton" id="vuela">Volar</button><div><b id="km">0 m</b><span>Recorrido</span></div><div><b id="alt">0 m</b><span>Altitud</span></div><button class="boton papel" id="entera">Ver entera</button></div>
+  <input id="barra" type="range" min="0" max="1000" value="0" aria-label="Avanzar por la ruta">
+  <small>Foto PNOA, CC BY 4.0 scne.es. Relieve: Terrain Tiles. Trazado: ver la ficha de la ruta.</small>
+</div>
+<script src="/lib/tresd/maplibre-gl.js"></script>
+<script src="/lib/tresd/vuelo.js"></script>
+<script type="module">
+import { pide, nombre, km, metros } from "/js/comun.js";
+const $ = (id) => document.getElementById(id), id = new URLSearchParams(location.search).get("id") ?? "";
+const falla = (t) => { $("aviso").hidden = false; $("aviso").textContent = t; $("mandos").hidden = true; };
+$("volver").href = /^[0-9a-f-]{36}$/i.test(id) ? `/ruta/?id=${id}` : "/";
+try {
+  const [t] = /^[0-9a-f-]{36}$/i.test(id) ? await pide(`trails?id=eq.${id}&select=name,ref,points`) : [];
+  if (!t || t.points.length < 2) falla("Esta ruta no se puede ver en 3D");
+  else {
+    const n = nombre(t.name, t.ref); $("titulo").textContent = [n.matricula, n.titulo].filter(Boolean).join(", "); document.title = `${n.titulo} en 3D | Ivaruta`;
+    const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches; let v;
+    v = Vuelo("mapa", t.points.map((p) => [p.lat, p.lon, p.ele ?? 0]), {
+      avisa: (m, e, volando) => { $("km").textContent = km(m).join(" "); $("alt").textContent = metros(e || 0).join(" "); $("vuela").textContent = volando ? "Parar" : "Volar"; if (v) $("barra").value = m / v.total * 1000; },
+      listo: () => { $("aviso").hidden = true; $("mandos").hidden = false; if (!quieto) setTimeout(() => v.vuela(), 2000); },
+      falla: () => falla("Este navegador no puede mostrar mapas en 3D"),
+    });
+    if (v) { $("vuela").onclick = () => v.alterna(); $("entera").onclick = () => v.entera(); $("barra").oninput = (e) => v.ve(e.target.value / 1000); }
+  }
+} catch { falla("No se ha podido cargar. Comprueba la conexión y recarga la página."); }
+</script>
+</body>
+</html>

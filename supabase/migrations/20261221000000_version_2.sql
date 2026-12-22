@@ -332,6 +332,13 @@ revoke execute on function public.vivo_empieza(text, jsonb), public.vivo_envia(u
 grant execute on function public.vivo_empieza(text, jsonb), public.vivo_envia(uuid, jsonb, double precision, integer, boolean), public.vivo_termina(uuid) to authenticated;
 grant execute on function public.vivo_mira(text, integer) to anon, authenticated;
 
+-- Lo caducado se borra cada hora aunque nadie vuelva a compartir
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('ivaruta-vivo-caducado', '7 * * * *', 'delete from public.live_sessions where expires_at < now()');
+  end if;
+end $$;
+
 -- ---------- 10. Fotos ----------
 -- Las fotos se siguen viendo por su enlace. Lo que ya no se puede es pedir la lista de todas las de todo el mundo.
 drop policy if exists "fotos publicas" on storage.objects;

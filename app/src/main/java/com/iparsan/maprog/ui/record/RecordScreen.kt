@@ -173,7 +173,7 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
                     if (!Ubicacion.encendida(ctx)) {
                         Toast.makeText(ctx, "Enciende la ubicación del móvil para grabar", Toast.LENGTH_LONG).show()
                         runCatching { ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-                    } else { centrar = true; Recorder.start(); RecordingService.start(ctx) }
+                    } else { MaprogApp.instance.enSegundoPlano { EnVivo.termina(ctx.applicationContext) }; centrar = true; Recorder.start(); RecordingService.start(ctx) }
                 },
             ) else Column {
                 AnimatedVisibility(verPerfil) {

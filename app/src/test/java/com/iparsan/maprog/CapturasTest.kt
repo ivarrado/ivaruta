@@ -163,6 +163,7 @@ class CapturasTest {
         toca("Hacerla en varios días"); espera(2500); foto("pre-jornadas"); pantalla.onAllNodes(isRoot()).onLast().performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.99f, durationMillis = 300) }; espera(2500)
         l.performScrollToNode(hasText("En el camino")); baja(0.5f); foto("pre-camino"); l.performScrollToNode(hasText("Valoración")); baja(0.6f); foto("pre-valora")
     }
+    @Test fun directo() = graba("directo-0") { pantalla.onAllNodes(hasContentDescription("Compartir dónde estoy")).onFirst().performClick(); espera(2000); foto("directo") }
     @Test fun papel() = runBlocking<Unit> {
         val t = app.repo.loadRemote(PITRES)!!; com.iparsan.maprog.util.Sitios.prepara(app); val s = com.iparsan.maprog.util.Sitios.enRuta(t.points, "FMRTVCAWOU", 130.0).filter { it.sitio.nombre.isNotEmpty() || it.sitio.tipo in "FMRT" }
         java.io.File("build/capturas").mkdirs()

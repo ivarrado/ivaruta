@@ -36,7 +36,8 @@ object EnVivo {
     private const val CADA_MS = 25_000L
 
     /** Si Android cerró la app a mitad de ruta, se sigue compartiendo con el mismo enlace. */
-    fun init(ctx: Context) { val p = prefs(ctx); val id = p.getString("id", null) ?: return; _estado.value = Sesion(id, p.getString("clave", "")!!, p.getString("nombre", "")!!, p.getInt("enviados", 0)) }
+    fun init(ctx: Context) { leeSesion(ctx) }
+    private fun leeSesion(ctx: Context) { val p = prefs(ctx); val id = p.getString("id", null) ?: return; _estado.value = Sesion(id, p.getString("clave", "")!!, p.getString("nombre", "")!!, p.getInt("enviados", 0)) }
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("en_vivo", Context.MODE_PRIVATE)
     private fun guarda(ctx: Context, s: Sesion?) { _estado.value = s; prefs(ctx).edit().apply { if (s == null) clear() else { putString("id", s.id); putString("clave", s.clave); putString("nombre", s.nombre); putInt("enviados", s.enviados) } }.apply() }
 
@@ -72,6 +73,15 @@ object EnVivo {
 
     suspend fun termina(ctx: Context) = turno.withLock {
         val v = _estado.value ?: return@withLock; guarda(ctx, null)
-        runCatching { Social.client!!.postgrest.rpc("vivo_termina", buildJsonObject { put("sesion", v.id) }) }
+        apunta(ctx, sinCerrar(ctx) + v.id); cierra(ctx)
     }
+
+    // Si se termina sin cobertura, el enlace se cierra en cuanto la app vuelva a tener conexión
+    private fun aparte(ctx: Context) = ctx.getSharedPreferences("en_vivo_cierre", Context.MODE_PRIVATE)
+    private fun sinCerrar(ctx: Context): Set<String> = aparte(ctx).getStringSet("ids", emptySet()).orEmpty().toSet()
+    private fun apunta(ctx: Context, ids: Set<String>) = aparte(ctx).edit().putStringSet("ids", ids).apply()
+    private suspend fun cierra(ctx: Context) {
+        for (id in sinCerrar(ctx)) if (runCatching { Social.client!!.postgrest.rpc("vivo_termina", buildJsonObject { put("sesion", id) }) }.isSuccess) apunta(ctx, sinCerrar(ctx) - id)
+    }
+    suspend fun cierraPendientes(ctx: Context) = turno.withLock { if (Social.enabled && sinCerrar(ctx).isNotEmpty()) cierra(ctx) }
 }
