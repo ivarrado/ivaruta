@@ -95,6 +95,41 @@ class CapturasTest {
     @Test fun explora_claro() = explora("claro")
     @Test @Config(qualifiers = "+night") fun explora_oscuro() = explora("oscuro")
 
+    private fun mapa(): org.osmdroid.views.MapView { var m: org.osmdroid.views.MapView? = null
+        escena.onActivity { a -> fun v(x: android.view.View) { if (x is org.osmdroid.views.MapView) m = x; (x as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) v(g.getChildAt(i)) } }; v(a.window.decorView) }
+        return m!! }
+    /** Toca con el dedo el marcador del mapa cuyo título cumpla la condición (el mayor de los grupos si hay varios). */
+    private fun tocaMarcador(cual: (String) -> Boolean) {
+        val m = mapa(); val k = m.overlays.filterIsInstance<org.osmdroid.views.overlay.Marker>().filter { cual(it.title ?: "") && m.boundingBox.contains(it.position) }.maxBy { it.title.substringBefore(' ').toIntOrNull() ?: 0 }
+        val p = m.projection.toPixels(k.position, null); val w = IntArray(2); m.getLocationInWindow(w); println("TOCA ${k.title} en ${p.x + w[0]},${p.y + w[1]}, zoom ${m.zoomLevelDouble}")
+        val sube = if (k.title.endsWith(" rutas")) 0f else 60f
+        pantalla.onAllNodes(isRoot()).onFirst().performTouchInput { click(androidx.compose.ui.geometry.Offset(p.x + w[0].toFloat(), p.y + w[1] - sube)) }; espera(2500)
+    }
+    private fun mapaTipos(sufijo: String) {
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); espera(3000); toca("Mapa"); espera(9000); foto("mapa-1-$sufijo")
+        val grupo = Regex("\\d+ rutas"); val antes = mapa().zoomLevelDouble
+        tocaMarcador { grupo.matches(it) }; espera(6000); foto("mapa-2-$sufijo")
+        println("ZOOM $antes -> ${mapa().zoomLevelDouble}"); org.junit.Assert.assertTrue(mapa().zoomLevelDouble > antes + 0.5)
+        org.junit.Assert.assertTrue(pantalla.onAllNodes(hasText("rutas en esta zona", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        toca("Ver lista"); espera(1500); foto("mapa-3-$sufijo"); toca("Ver una a una"); espera(800)
+        tocaMarcador { !grupo.matches(it) && it.length > 8 }; espera(6000); foto("mapa-4-$sufijo")
+    }
+    @Test fun mapa_claro() = mapaTipos("claro")
+    @Test @Config(qualifiers = "+night") fun mapa_oscuro() = mapaTipos("oscuro")
+
+    @Test fun mapa_busca() {
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); espera(3000); toca("Mapa"); espera(8000)
+        pantalla.onAllNodes(hasSetTextAction()).onFirst().performTextInput("cazorla"); espera(9000); foto("mapa-busca-1")
+        val c = mapa().mapCenter; println("CENTRO ${c.latitude}, ${c.longitude}, zoom ${mapa().zoomLevelDouble}"); org.junit.Assert.assertTrue(c.latitude in 37.5..38.5 && c.longitude in -3.4..-2.4)
+        pantalla.onNodeWithContentDescription("Borrar").performClick(); espera(4000); println("DESPUES ${mapa().mapCenter.latitude}")
+        pantalla.onAllNodes(hasText("PR") and isToggleable()).onLast().performClick(); espera(7000); foto("mapa-busca-2")
+        val m = mapa(); val caja = m.boundingBox.increaseByScale(0.5f)
+        val k = m.overlays.filterIsInstance<org.osmdroid.views.overlay.Polyline>().flatMap { it.actualPoints }.first { caja.contains(it) }; val p = m.projection.toPixels(k, null)
+        escena.onActivity { m.overlays.filterIsInstance<org.osmdroid.views.overlay.MapEventsOverlay>().first().onLongPress(android.view.MotionEvent.obtain(0L, 0L, 0, p.x.toFloat(), p.y.toFloat(), 0), m) }
+        espera(9000); foto("mapa-busca-3")
+        pantalla.onNodeWithContentDescription("Cerrar").performClick(); espera(6000); foto("mapa-busca-4")
+    }
+
     @Test fun explora_busca() {
         abre(); hasta(hasText("Difícil", substring = true) and hasClickAction())
         toca("Filtros"); espera(1500); foto("filtros")

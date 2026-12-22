@@ -142,4 +142,40 @@ class PremiumTest {
         val t = o.tilesCaja(37.0, -3.4, 37.1, -3.3, 16); assertTrue(t.size in 400..900); assertEquals(16, t.maxOf { org.osmdroid.util.MapTileIndex.getZoom(it) })
         assertTrue(o.tilesCaja(36.0, -7.0, 43.0, 3.0, 17).isEmpty()); assertTrue(o.tilesCaja(36.7, -4.0, 37.4, -3.0, 17).size <= 9000)
     }
+
+    @Test fun `el encuadre deja todos los puntos a la vista y libres de las tarjetas`() {
+        val p = listOf(36.95 to -3.45, 37.10 to -3.20, 36.99 to -3.60); val w = 392.0; val h = 600.0
+        val v = Encuadre.de(p, w, h, 72.0, 190.0)!!
+        fun y(lat: Double) = (1 - kotlin.math.ln(kotlin.math.tan(Math.PI / 4 + Math.toRadians(lat) / 2)) / Math.PI) / 2
+        val m = 256 * Math.pow(2.0, v.zoom)
+        val xs = p.map { w / 2 + ((it.second - v.lon) / 360) * m }; val ys = p.map { h / 2 + (y(it.first) - y(v.lat)) * m }
+        assertTrue("$xs", xs.all { it in 33.9..w - 71.9 }); assertTrue("$ys", ys.all { it in 71.9..h - 189.9 })
+        assertTrue(xs.max() - xs.min() > w - 107 || ys.max() - ys.min() > h - 263) // y no más lejos de lo necesario
+        val uno = Encuadre.de(listOf(37.0 to -3.4, 37.0 to -3.4), w, h)!!; assertEquals(15.5, uno.zoom, 0.001); assertEquals(37.0, uno.lat, 1e-6); assertTrue(uno.lon > -3.4)
+        assertNull(Encuadre.de(p, 0.0, 0.0)); assertNull(Encuadre.de(emptyList(), w, h))
+    }
+
+    @Test fun `tocar una linea elige la mas cercana`() {
+        val a = listOf(pt(0.0, 0.0), pt(1000.0, 0.0)); val b = listOf(pt(0.0, 300.0), pt(1000.0, 300.0)); val t = pt(500.0, 40.0)
+        assertEquals(listOf("a"), Encuadre.tocadas(t.lat, t.lon, 100.0, mapOf("b" to b, "a" to a)))
+        assertEquals(listOf("a", "b"), Encuadre.tocadas(t.lat, t.lon, 500.0, mapOf("b" to b, "a" to a)))
+        assertTrue(Encuadre.tocadas(t.lat, t.lon, 20.0, mapOf("a" to a)).isEmpty())
+    }
+
+    @Test fun `cada ruta tiene su tipo`() {
+        fun r(origen: String, tipo: String?, ref: String?, nombre: String = "Ruta") = com.iparsan.maprog.ui.components.TipoRuta.de(com.iparsan.maprog.remote.RemoteTrail("1", name = nombre, source = origen, trailType = tipo, ref = ref)).name
+        assertEquals("GR", r("fedme", "GR", "GR 7")); assertEquals("PR", r("fedme", null, "PR-A 84")); assertEquals("SL", r("fedme", null, null, "SL-A 12 Los Cahorros"))
+        assertEquals("COMUNIDAD", r("user", null, null, "GR 7 a mi manera"))
+    }
+
+    @Test fun `los grupos del mapa no se pisan y no se pierde ninguna ruta`() {
+        val r = java.util.Random(4); val p = List(300) { 36.8 + r.nextDouble() * 0.6 to -3.9 + r.nextDouble() * 1.2 }
+        for (z in listOf(8.0, 9.5, 11.0)) {
+            val g = com.iparsan.maprog.ui.components.agrupa(p, z, { it.first }, { it.second })
+            assertEquals(p.toSet(), g.flatten().toSet()); assertEquals(300, g.sumOf { it.size })
+            val c = g.map { l -> l.map { it.second }.average() to l.map { Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + Math.toRadians(it.first) / 2))) }.average() }
+            val dp = 256 * Math.pow(2.0, z) / 360; val pisan = c.indices.sumOf { i -> (0 until i).count { j -> Math.hypot(c[i].first - c[j].first, c[i].second - c[j].second) * dp < 30 } }
+            assertTrue("$pisan a zoom $z", pisan == 0)
+        }
+    }
 }

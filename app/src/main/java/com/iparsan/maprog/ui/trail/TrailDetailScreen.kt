@@ -361,7 +361,7 @@ private fun Portada(t: TrailFull, n: NombreRuta, perfil: DatosPerfil) {
             Silueta(remember(t.points) { Trazo.de(t.points, 200) }, Modifier.fillMaxSize().statusBarsPadding().padding(top = 44.dp, bottom = 120.dp), grosor = 4.dp)
         }
         Column(Modifier.align(Alignment.BottomStart).padding(end = 16.dp, bottom = 16.dp)) {
-            n.matricula?.let { Matricula(it, color = Granada); Spacer(Modifier.height(8.dp)) }
+            n.matricula?.let { Matricula(it); Spacer(Modifier.height(8.dp)) }
             Column(Modifier.padding(start = 16.dp)) {
                 Text(n.titulo, color = Color.White, style = MaterialTheme.typography.displaySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 val sub = listOfNotNull(n.etapa, t.place).joinToString(". ")

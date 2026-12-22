@@ -457,6 +457,11 @@ object Social {
     suspend fun trail(id: String): RemoteTrail? =
         c().from("trail_feed").select { filter { eq("id", id) } }.decodeSingleOrNull<RemoteTrail>()
 
+    /** El trazado de varias rutas a la vez, para pintarlas en el mapa. */
+    suspend fun trazados(ids: List<String>): Map<String, List<TrackPt>> =
+        c().from("trails").select(io.github.jan.supabase.postgrest.query.Columns.list("id", "points")) { filter { isIn("id", ids) } }
+            .decodeList<RemoteTrailGeometry>().associate { it.id to it.points }
+
     suspend fun geometry(id: String): RemoteTrailGeometry? =
         c().from("trails").select(io.github.jan.supabase.postgrest.query.Columns.list("id", "points", "waypoints")) {
             filter { eq("id", id) }

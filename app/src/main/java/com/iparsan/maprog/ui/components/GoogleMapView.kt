@@ -67,13 +67,15 @@ internal fun GoogleMapView(
     initialZoom: Double,
     onMapMoved: ((BoundingBox, Double) -> Unit)?,
     onArrastre: (() -> Unit)?,
+    onToque: ((Double, Double) -> Unit)?,
+    onPulsacion: ((Double, Double) -> Unit)?,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { GoogleHolder() }
     val mapView = remember { MapView(context).apply { onCreate(null) } }
 
-    holder.params = GoogleParams(mapType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, onMapMoved, onArrastre)
+    val params = GoogleParams(mapType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, onMapMoved, onArrastre, onToque, onPulsacion)
 
     DisposableEffect(lifecycle) {
         // Al añadirse, el observador recibe ON_START/ON_RESUME si la pantalla ya está activa
@@ -108,7 +110,12 @@ internal fun GoogleMapView(
                 g.uiSettings.isZoomControlsEnabled = false
                 if (interactivo) {
                     holder.zoomIn = { g.animateCamera(CameraUpdateFactory.zoomIn()) }
-                    MapZoom.attach(holder.zoomIn!!) { g.animateCamera(CameraUpdateFactory.zoomOut()) }
+                    MapZoom.attach(holder.zoomIn!!, { g.animateCamera(CameraUpdateFactory.zoomOut()) }) { f ->
+                        val d = mapView.resources.displayMetrics.density
+                        f((mapView.width / d).toDouble(), (mapView.height / d).toDouble())?.let { v -> g.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(v.lat, v.lon), v.zoom.toFloat()), 550, null) }
+                    }
+                    g.setOnMapClickListener { p -> holder.params?.onToque?.invoke(p.latitude, p.longitude) }
+                    g.setOnMapLongClickListener { p -> holder.params?.onPulsacion?.invoke(p.latitude, p.longitude) }
                 }
                 g.setOnCameraMoveStartedListener { if (it == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) holder.params?.onArrastre?.invoke() }
                 g.uiSettings.isMapToolbarEnabled = false
@@ -118,8 +125,8 @@ internal fun GoogleMapView(
                     ),
                 )
                 g.setOnMarkerClickListener { m ->
-                    val action = holder.clicks[m.id]
-                    if (action != null) { action(); true } else false
+                    val pin = holder.pinDe(m)
+                    if (pin?.onClick != null) { pin.onClick.invoke(); true } else false
                 }
                 g.setOnCameraIdleListener {
                     val cb = holder.params?.onMapMoved ?: return@setOnCameraIdleListener
@@ -130,7 +137,8 @@ internal fun GoogleMapView(
             }
             mapView
         },
-        update = { holder.render(mapView) },
+        // Los datos van dentro del bloque: si solo se usara «holder», Compose creería que no ha cambiado nada y no lo volvería a llamar
+        update = { holder.params = params; holder.render(mapView) },
     )
 }
 
@@ -146,6 +154,8 @@ private data class GoogleParams(
     val showCompass: Boolean,
     val onMapMoved: ((BoundingBox, Double) -> Unit)?,
     val onArrastre: (() -> Unit)?,
+    val onToque: ((Double, Double) -> Unit)?,
+    val onPulsacion: ((Double, Double) -> Unit)?,
 )
 
 private class GoogleHolder {
@@ -153,10 +163,16 @@ private class GoogleHolder {
     var zoomIn: (() -> Unit)? = null
     var params: GoogleParams? = null
     var fittedTo: List<TrackPt>? = null
-    val clicks = mutableMapOf<String, () -> Unit>()
-    private var pintado: GoogleParams? = null
+    private var lineas: List<MapLine> = emptyList()
+    private val trazos = ArrayList<com.google.android.gms.maps.model.Polyline>()
+    /** Marcadores puestos, por lo que se ve de ellos: el que no cambia se queda y no parpadea */
+    private val marcas = HashMap<List<Any>, Pair<com.google.android.gms.maps.model.Marker, MapPin>>()
+    fun pinDe(m: com.google.android.gms.maps.model.Marker): MapPin? = marcas.values.firstOrNull { it.first.id == m.id }?.second
     private var aqui: com.google.android.gms.maps.model.Marker? = null
-    private val icons = mutableMapOf<Marca, BitmapDescriptor>()
+    private var centrado: Pair<Double, Double>? = null
+    private val icons = object : LinkedHashMap<Marca, BitmapDescriptor>(64, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Marca, BitmapDescriptor>?) = size > 200
+    }
 
     private fun icon(m: Marca): BitmapDescriptor = icons.getOrPut(m) { BitmapDescriptorFactory.fromBitmap(Marcadores.de(m).toBitmap()) }
 
@@ -170,30 +186,44 @@ private class GoogleHolder {
 
         val dens = ctx.resources.displayMetrics.density
         // Las líneas y los marcadores solo se rehacen si cambian; tu posición se mueve sin tocar lo demás
-        fun huella(l: List<MapPin>?) = l?.map { listOf(it.lat, it.lon, it.marca, it.title) }
-        if (p.lines != pintado?.lines || huella(p.pins) != huella(pintado?.pins)) {
-            g.clear(); clicks.clear(); aqui = null
-            p.lines.filter { it.points.size >= 2 }.forEach { l ->
-                val pts = l.points.map { LatLng(it.lat, it.lon) }
-                for ((color, ancho) in listOf(android.graphics.Color.WHITE to l.width + 3f, l.color to l.width)) g.addPolyline(
-                    PolylineOptions().addAll(pts).color(color).width(ancho * dens).jointType(JointType.ROUND).startCap(RoundCap()).endCap(RoundCap())
-                        .pattern(if (l.discontinua) listOf(com.google.android.gms.maps.model.Dash(7 * dens), com.google.android.gms.maps.model.Gap(9 * dens)) else null),
-                )
+        val nuevas = p.lines.filter { it.points.size >= 2 }
+        if (nuevas != lineas) {
+            val mismas = nuevas.size == lineas.size && nuevas.zip(lineas).all { (n, v) -> n.copy(points = emptyList()) == v.copy(points = emptyList()) }
+            if (mismas) nuevas.forEachIndexed { i, l ->
+                // Grabando solo crece la línea: se alarga la que hay
+                if (l.points !== lineas[i].points && l.points != lineas[i].points) { val pts = l.points.map { LatLng(it.lat, it.lon) }; trazos[2 * i].points = pts; trazos[2 * i + 1].points = pts }
+            } else {
+                trazos.forEach { it.remove() }; trazos.clear()
+                nuevas.forEachIndexed { i, l ->
+                    val pts = l.points.map { LatLng(it.lat, it.lon) }
+                    listOf(l.borde to l.width + 3f, l.color to l.width).forEachIndexed { k, (color, ancho) ->
+                        trazos += g.addPolyline(
+                            PolylineOptions().addAll(pts).color(color).width(ancho * dens).jointType(JointType.ROUND).startCap(RoundCap()).endCap(RoundCap()).zIndex(i + k * 0.5f)
+                                .pattern(if (l.discontinua && k == 1) listOf(com.google.android.gms.maps.model.Dash(7 * dens), com.google.android.gms.maps.model.Gap(9 * dens)) else null),
+                        )
+                    }
+                }
             }
-            p.pins.forEach { pin ->
-                g.addMarker(
-                    MarkerOptions().position(LatLng(pin.lat, pin.lon)).title(pin.title)
-                        .anchor(0.5f, if (pin.marca is Marca.Gota) 1f else 0.5f).icon(icon(pin.marca)),
-                )?.let { mk -> pin.onClick?.let { clicks[mk.id] = it } }
-            }
+            lineas = nuevas
         }
-        pintado = p
+        val quiero = LinkedHashMap<List<Any>, MapPin>()
+        p.pins.forEach { quiero[listOf(it.lat, it.lon, it.marca, it.title)] = it }
+        marcas.keys.filter { it !in quiero }.forEach { k -> marcas.remove(k)?.first?.remove() }
+        quiero.entries.forEachIndexed { i, (k, pin) ->
+            val m = marcas[k]?.first ?: g.addMarker(
+                MarkerOptions().position(LatLng(pin.lat, pin.lon)).title(pin.title)
+                    .anchor(0.5f, if (pin.marca is Marca.Gota) 1f else 0.5f).icon(icon(pin.marca)),
+            ) ?: return@forEachIndexed
+            // Los últimos, encima (el elegido va el último)
+            m.zIndex = i / 1000f; marcas[k] = m to pin
+        }
         val lat = p.myLat
         val lon = p.myLon
         if (lat != null && lon != null && p.yo != null) {
             val k = aqui ?: g.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("Tú").anchor(0.5f, 0.5f).zIndex(10f).icon(icon(p.yo)))
             k?.position = LatLng(lat, lon); k?.setIcon(icon(p.yo)); aqui = k
-            if (p.follow) g.animateCamera(CameraUpdateFactory.newLatLng(LatLng(lat, lon)))
+            if (!p.follow) centrado = null
+            else if (centrado != lat to lon) { centrado = lat to lon; g.animateCamera(CameraUpdateFactory.newLatLng(LatLng(lat, lon))) }
         }
 
         val fit = p.fitTo

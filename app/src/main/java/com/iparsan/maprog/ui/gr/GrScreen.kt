@@ -95,7 +95,7 @@ fun GrScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 val n = g.etapas.count { it.id in si }
                 Column(Modifier.fillMaxWidth().clickable { onOpen(g.ref) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Matricula(g.ref, color = Granada)
+                        Matricula(g.ref)
                         Text(Grs.nombres[g.ref] ?: g.texto, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (n > 0) "$n de ${g.etapas.size}" else Fmt.km(g.metros), style = cifra(20))
                     }

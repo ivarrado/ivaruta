@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,7 +62,7 @@ import com.iparsan.maprog.remote.Sort
 import com.iparsan.maprog.remote.Spain
 import com.iparsan.maprog.ui.components.*
 import com.iparsan.maprog.ui.profile.ficha
-import com.iparsan.maprog.ui.theme.Granada
+
 import com.iparsan.maprog.ui.theme.Pinsapo
 import com.iparsan.maprog.ui.theme.PinsapoMedio
 import com.iparsan.maprog.util.Activity
@@ -77,7 +75,7 @@ import org.osmdroid.util.GeoPoint
 fun RemoteTrail.ficha(aMetros: Double? = null) = FichaRuta(
     nombre = name, actividad = activity, distanciaM = distanceM, subidaM = elevGainM, dificultad = difficulty, tiempoS = totalTimeS,
     ref = ref, detalle = if (official) lugar else listOfNotNull(username, lugar).joinToString(", ").ifEmpty { null },
-    foto = coverUrl, aplausos = clapsCount, aMetros = aMetros, circular = circular,
+    foto = coverUrl, aplausos = clapsCount, aMetros = aMetros, circular = circular, tipo = TipoRuta.de(this),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,12 +84,14 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
     val ctx = LocalContext.current
     var filtros by remember { mutableStateOf(false) }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) vm.cercaDeMi() }
+    fun ubica() = vm.ubica { p -> if (p != null) MapZoom.va(p.first, p.second, 12.5) else android.widget.Toast.makeText(ctx, "No se sabe dónde estás. Enciende la ubicación del móvil y vuelve a probar.", android.widget.Toast.LENGTH_LONG).show() }
+    val permisoMapa = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) ubica() }
     fun cerca() {
         if (Ubicacion.alguna(ctx)) vm.cercaDeMi()
         else permiso.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
     }
     LaunchedEffect(Unit) { vm.inicia() }
-    BackHandler(vm.modoMapa) { vm.modoMapa = false }
+    BackHandler(vm.modoMapa) { if (vm.tarjetas != null) { vm.tarjetas = null; if (vm.query.paso != null) vm.quitaPaso() } else vm.modoMapa = false }
 
     if (!Social.enabled) { SoloLocal(onOpenLocal); return }
 
@@ -100,10 +100,10 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
         FiltrosRapidos(vm, onFiltros = { filtros = true }, onCerca = ::cerca)
         Box(Modifier.fillMaxWidth().height(3.dp)) { if (vm.cargando && vm.rutas.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxSize()) {
-            if (vm.modoMapa) MapaRutas(vm, onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onGr, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
-            Surface(
+            if (vm.modoMapa) MapaRutas(vm, onUbica = { if (Ubicacion.alguna(ctx)) ubica() else permisoMapa.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }, onOpen = onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onGr, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
+            if (!vm.modoMapa || vm.tarjetas == null) Surface(
                 onClick = { vm.modoMapa = !vm.modoMapa },
-                modifier = Modifier.align(if (vm.modoMapa) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = 14.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(vertical = 14.dp),
                 shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, shadowElevation = 6.dp,
             ) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -124,8 +124,8 @@ private fun Cabecera(vm: ExploreViewModel) {
     val foco = LocalFocusManager.current
     FondoMarca(Modifier.fillMaxWidth()) {
         Column(Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)) {
-            Image(painterResource(R.drawable.logotipo_claro), "Ivaruta", Modifier.height(27.dp))
-            Spacer(Modifier.height(12.dp))
+            // En el mapa, todo el sitio para el mapa
+            AnimatedVisibility(!vm.modoMapa) { Image(painterResource(R.drawable.logotipo_claro), "Ivaruta", Modifier.padding(bottom = 12.dp).height(27.dp)) }
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                 Row(Modifier.fillMaxWidth().height(50.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -230,7 +230,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
         if (q.trailKinds == setOf("GR") || q.text.isEmpty() && q.paso == null && activeFilters(q) == 0) item {
             Surface(onClick = onGr, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Matricula("GR", color = Granada)
+                    Matricula("GR")
                     Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("Grandes recorridos, etapa a etapa", style = MaterialTheme.typography.titleSmall); Text("Elige un GR y ve marcando lo que llevas hecho", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Icon(Icons.Filled.ChevronRight, null)
                 }
@@ -262,51 +262,6 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
         }
         items(vm.rutas, key = { it.id }) { r -> TarjetaRuta(r.ficha(vm.distanciaA(r))) { onOpen(r.id) } }
         if (vm.cargandoMas) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-    }
-}
-
-@Composable
-private fun MapaRutas(vm: ExploreViewModel, onOpen: (String) -> Unit) {
-    var elegida by remember { mutableStateOf<RemoteTrail?>(null) }
-    var grupo by remember { mutableStateOf<List<RemoteTrail>>(emptyList()) }
-    var zoom by remember { mutableDoubleStateOf(6.0) }
-    val centro = remember { vm.posicion?.takeIf { vm.query.nearMe }?.let { GeoPoint(it.first, it.second) } ?: vm.rutas.firstOrNull()?.takeIf { vm.query.near != null || vm.query.text.isNotEmpty() }?.let { GeoPoint(it.startLat, it.startLon) } }
-    // El nivel de zoom se redondea para no reagrupar en cada fotograma del gesto
-    val nivel = Math.round(zoom * 2) / 2.0
-    val pins = remember(vm.rutas, nivel, elegida) {
-        agrupa(vm.rutas, nivel, { it.startLat }, { it.startLon }).map { g ->
-            if (g.size == 1) {
-                val r = g[0]; val sel = r.id == elegida?.id
-                MapPin(r.startLat, r.startLon, r.name, Marca.Gota(Activity.of(r.activity).icono(), (if (sel) Granada else PinsapoMedio).toArgb(), sel), onClick = { elegida = r; grupo = emptyList() })
-            } else MapPin(g.sumOf { it.startLat } / g.size, g.sumOf { it.startLon } / g.size, "${g.size} rutas", Marca.Grupo(g.size), onClick = {
-                if (nivel >= 14) { grupo = g; elegida = null } else MapZoom.zoomIn?.invoke()
-            })
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        OsmMap(
-            Modifier.fillMaxSize(), layer = MapPrefs.layer, pins = vm.query.paso?.let { p -> pins + MapPin(p.first, p.second, "Aquí", Marca.Lupa) } ?: pins,
-            myLat = vm.posicion?.first, myLon = vm.posicion?.second,
-            initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 11.0 else 6.3,
-            onPulsacion = { a, b -> elegida = null; grupo = emptyList(); vm.buscaPaso(a, b) },
-            onMapMoved = { b, z -> zoom = z; vm.buscaEnMapa(doubleArrayOf(b.latSouth, b.lonWest, b.latNorth, b.lonEast)) },
-        )
-        LayerPicker(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
-        if (vm.query.paso != null) Surface({ vm.quitaPaso() }, Modifier.align(Alignment.TopCenter).padding(top = 72.dp), shape = RoundedCornerShape(10.dp), color = Pinsapo, contentColor = Color.White, shadowElevation = 4.dp) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (vm.cargando) "Buscando rutas que pasan por aquí" else if (vm.rutas.isEmpty()) "Ninguna ruta pasa por aquí" else if (vm.rutas.size == 1) "1 ruta pasa por aquí" else "${vm.rutas.size} rutas pasan por aquí", style = MaterialTheme.typography.labelLarge)
-                Icon(Icons.Filled.Close, "Quitar", Modifier.padding(start = 10.dp).size(18.dp))
-            }
-        } else if (zoom >= 11) Text("Mantén pulsado un sitio para ver qué rutas pasan por él", Modifier.align(Alignment.TopCenter).padding(top = 72.dp).clip(RoundedCornerShape(8.dp)).background(Pinsapo.copy(alpha = 0.86f)).padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        else if (vm.quedan) Text(
-            "Acerca el mapa para ver todas", Modifier.align(Alignment.TopCenter).padding(top = 72.dp).clip(RoundedCornerShape(8.dp)).background(Pinsapo.copy(alpha = 0.86f)).padding(horizontal = 12.dp, vertical = 5.dp),
-            color = Color.White, style = MaterialTheme.typography.labelMedium,
-        )
-        AnimatedVisibility(elegida != null || grupo.isNotEmpty(), Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            LazyColumn(Modifier.heightIn(max = 260.dp).padding(bottom = 10.dp)) {
-                items(elegida?.let { listOf(it) } ?: grupo, key = { it.id }) { r -> TarjetaRuta(r.ficha(vm.distanciaA(r)), compacta = true) { onOpen(r.id) } }
-            }
-        }
     }
 }
 

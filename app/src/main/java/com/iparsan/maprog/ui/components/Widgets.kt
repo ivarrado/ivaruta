@@ -80,12 +80,13 @@ val Tablilla = GenericShape { size, _ ->
     moveTo(0f, 0f); lineTo(size.width - p, 0f); lineTo(size.width, size.height / 2); lineTo(size.width - p, size.height); lineTo(0f, size.height); close()
 }
 
-/** Matrícula de un sendero homologado (GR 7, PR-A 84…) en su tablilla. */
+/** Matrícula de un sendero homologado (GR 7, PR-A 84…) en su tablilla, del color de sus marcas. */
 @Composable
-fun Matricula(ref: String, modifier: Modifier = Modifier, color: Color = Pinsapo) {
+fun Matricula(ref: String, modifier: Modifier = Modifier) {
+    val tipo = TipoRuta.de(ref)
     Text(
-        ref, modifier.clip(Tablilla).background(color).padding(start = 8.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
-        color = Color.White, fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1,
+        ref, modifier.clip(Tablilla).background(tipo?.color ?: Pinsapo).padding(start = 8.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
+        color = tipo?.encima ?: Color.White, fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1,
     )
 }
 
@@ -178,11 +179,13 @@ data class FichaRuta(
     /** Metros desde donde estás hasta la salida */
     val aMetros: Double? = null,
     val circular: Boolean = false,
+    /** Oficial (GR, PR o SL) o de la comunidad. Las del propio móvil no lo llevan */
+    val tipo: TipoRuta? = null,
 )
 
 /** Tarjeta de ruta del listado: con la foto a lo ancho si la hay; si no, compacta con su silueta. */
 @Composable
-fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean = false, onClick: () -> Unit) {
+fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean = false, margen: Dp = 16.dp, onClick: () -> Unit) {
     val n = remember(f.nombre, f.ref) { Nombres.de(f.nombre, f.ref) }
     val act = Activity.of(f.actividad)
     if (f.foto != null && !compacta) {
@@ -206,7 +209,7 @@ fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean =
             }
         }
     } else {
-        Surface(onClick = onClick, modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Surface(onClick = onClick, modifier = modifier.fillMaxWidth().padding(horizontal = margen, vertical = 5.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 FondoMarca(Modifier.size(84.dp).clip(RoundedCornerShape(10.dp)), intensidad = 0.14f) {
                     when {
@@ -218,7 +221,10 @@ fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean =
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     Text(n.titulo, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val sub = listOfNotNull(n.matricula, f.detalle).joinToString(", ")
-                    if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (sub.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                        f.tipo?.let { PuntoTipo(it, Modifier.padding(end = 6.dp).size(9.dp)) }
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Spacer(Modifier.height(6.dp))
                     LineaDatos(f, conDificultad = false)
                 }
@@ -229,14 +235,21 @@ fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean =
 
 /** Distancia, subida, tiempo y dificultad en una línea. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun LineaDatos(f: FichaRuta, conDificultad: Boolean = true) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // En las tarjetas estrechas, el dato que no cabe entero no sale (antes se cortaba por la mitad)
+    if (!conDificultad) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), maxLines = 1) {
+        MiniDato(Icons.Filled.Straighten, Fmt.km(f.distanciaM), "Distancia")
+        MiniDato(Icons.Filled.NorthEast, Fmt.m(f.subidaM), "Subida")
+        if (f.tiempoS > 0) MiniDato(Icons.Filled.Schedule, Fmt.tiempoCorto(f.tiempoS), "Tiempo")
+        if (f.aplausos > 0) MiniDato(Icons.Filled.Favorite, f.aplausos.toString(), "Aplausos")
+    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         MiniDato(Icons.Filled.Straighten, Fmt.km(f.distanciaM), "Distancia")
         MiniDato(Icons.Filled.NorthEast, Fmt.m(f.subidaM), "Subida")
         if (f.tiempoS > 0) MiniDato(Icons.Filled.Schedule, Fmt.tiempoCorto(f.tiempoS), "Tiempo")
         Spacer(Modifier.weight(1f))
         if (f.aplausos > 0) MiniDato(Icons.Filled.Favorite, f.aplausos.toString(), "Aplausos")
-        if (conDificultad) Dificultad(f.dificultad)
+        Dificultad(f.dificultad)
     }
 }
 

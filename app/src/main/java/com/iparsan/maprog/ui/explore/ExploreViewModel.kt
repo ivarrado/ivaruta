@@ -2,6 +2,7 @@ package com.iparsan.maprog.ui.explore
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -13,7 +14,10 @@ import com.iparsan.maprog.remote.SearchQuery
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.remote.Sort
 import com.iparsan.maprog.util.Pasos
+import com.iparsan.maprog.util.TrackMath
+import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.Ubicacion
+import com.iparsan.maprog.util.Vista
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +27,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+
+/** Las rutas que se enseñan abajo en el mapa. */
+class Tarjetas(val rutas: List<RemoteTrail>, val que: Que, /** sur, oeste, norte, este del grupo tocado */ val caja: DoubleArray? = null, val serie: Int = siguiente++) {
+    enum class Que { ZONA, CERCANAS, PASAN }
+    val titulo: String get() = when (que) {
+        Que.ZONA -> if (rutas.size == 1) "1 ruta en esta zona" else "${rutas.size} rutas en esta zona"
+        Que.CERCANAS -> if (rutas.size == 1) "1 ruta" else "Esta y ${rutas.size - 1} cercanas"
+        Que.PASAN -> if (rutas.size == 1) "1 ruta pasa por aquí" else "${rutas.size} rutas pasan por aquí"
+    }
+    /** Las mismas con alguna más al final */
+    fun mas(l: List<RemoteTrail>) = Tarjetas((rutas + l).distinctBy { it.id }, que, caja, serie)
+    private companion object { var siguiente = 0 }
+}
 
 /** Estado del buscador. Sobrevive a girar el móvil y a cambiar de pestaña. */
 class ExploreViewModel(app: Application) : AndroidViewModel(app) {
@@ -38,6 +55,37 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
     var guardadas by mutableStateOf(false); private set
     var modoMapa by mutableStateOf(false)
     var posicion by mutableStateOf<Pair<Double, Double>?>(null); private set
+
+    // ---------- Mapa ----------
+
+    /** Dónde se dejó el mapa: al volver de ver una ruta sigue en el mismo sitio */
+    var vista: Vista? = null
+    /** Rutas de las tarjetas de abajo del mapa, y cuál de ellas está elegida */
+    var tarjetas by mutableStateOf<Tarjetas?>(null)
+    /** Trazados ya descargados, para pintar las rutas en el mapa */
+    val trazos = mutableStateMapOf<String, List<TrackPt>>()
+    private val pidiendo = HashSet<String>()
+    private var antesDePaso: SearchQuery? = null
+
+    fun abreTarjetas(rutas: List<RemoteTrail>, que: Tarjetas.Que, caja: DoubleArray? = null) { if (rutas.isNotEmpty()) tarjetas = Tarjetas(rutas.distinctBy { it.id }, que, caja) }
+
+    fun pideTrazos(l: List<RemoteTrail>) {
+        val faltan = l.map { it.id }.filter { it !in trazos && it !in pidiendo }
+        if (faltan.isEmpty()) return
+        pidiendo += faltan
+        viewModelScope.launch {
+            faltan.chunked(40).forEach { ids ->
+                runCatching { withContext(Dispatchers.Default) { Social.trazados(ids).mapValues { (_, p) -> TrackMath.simplify(p, 6.0) } } }.onSuccess { nuevos ->
+                    if (trazos.size > 400) { val seQuedan = (rutas + tarjetas?.rutas.orEmpty()).map { it.id }.toSet(); trazos.keys.filter { it !in seQuedan }.forEach { trazos.remove(it) } }
+                    trazos.putAll(nuevos)
+                }
+                pidiendo -= ids.toSet()
+            }
+        }
+    }
+
+    /** Busca dónde estás y lo pone en el mapa, sin cambiar la búsqueda. */
+    fun ubica(listo: (Pair<Double, Double>?) -> Unit) { viewModelScope.launch { listo(Ubicacion.actual(getApplication())?.let { (it.latitude to it.longitude).also { p -> posicion = p } }) } }
 
     private val copia = File(app.filesDir, "explora.json")
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
@@ -78,13 +126,16 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
     /** Rutas que pasan por el sitio que se ha mantenido pulsado en el mapa, empiecen donde empiecen. */
     fun buscaPaso(lat: Double, lon: Double) {
         trabajo?.cancel()
+        if (query.paso == null) antesDePaso = query
+        tarjetas = null
         trabajo = viewModelScope.launch {
             Pasos.prepara(getApplication())
             val ids = Pasos.por(lat, lon).ifEmpty { Pasos.por(lat, lon, 1200.0) }
             lanza(SearchQuery(ids = ids.ifEmpty { setOf("00000000-0000-0000-0000-000000000000") }, paso = lat to lon), 150)
         }
     }
-    fun quitaPaso() = busca(SearchQuery())
+    /** Vuelve a lo que se estaba buscando antes de mantener pulsado. */
+    fun quitaPaso() { val q = antesDePaso ?: SearchQuery(); antesDePaso = null; trabajo?.cancel(); trabajo = viewModelScope.launch { lanza(q) } }
 
     fun quitaCerca() = busca(query.copy(near = null, nearMe = false, sort = if (query.sort == Sort.NEAREST) Sort.POPULAR else query.sort))
 
@@ -117,7 +168,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         trabajo = viewModelScope.launch { delay(500); lanza(query.copy(bbox = caja, near = null, nearMe = false, sort = if (query.sort == Sort.NEAREST) Sort.POPULAR else query.sort), 200) }
     }
 
-    private suspend fun lanza(q: SearchQuery, cuantas: Int = Social.POR_PAGINA) {
+    private suspend fun lanza(q: SearchQuery, cuantas: Int = if (modoMapa && q.bbox != null) 200 else Social.POR_PAGINA) {
         query = q
         cargando = true; error = null
         try {

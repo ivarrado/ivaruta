@@ -50,7 +50,9 @@ import com.iparsan.maprog.ui.theme.Granada
 import com.iparsan.maprog.ui.theme.esOscuro
 import com.iparsan.maprog.ui.theme.PinsapoMedio
 import com.iparsan.maprog.ui.theme.PositionBlue
+import com.iparsan.maprog.util.Encuadre
 import com.iparsan.maprog.util.TrackPt
+import com.iparsan.maprog.util.Vista
 import com.iparsan.maprog.util.Wpt
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -122,6 +124,11 @@ object MapPrefs {
         extras.value = p.getStringSet("encima", null).orEmpty().mapNotNull { n -> Encima.entries.firstOrNull { it.name == n } }.toSet()
     }
 
+    /** Cuántas veces se ha enseñado el consejo de mantener pulsado el mapa: a la tercera, o cuando se usa, ya no sale */
+    var consejos: Int
+        get() = prefs?.getInt("consejos", 0) ?: 0
+        set(n) { prefs?.edit()?.putInt("consejos", n)?.apply() }
+
     fun alterna(e: Encima) {
         extras.value = if (e in extras.value) extras.value - e else extras.value + e
         prefs?.edit()?.putStringSet("encima", extras.value.map { it.name }.toSet())?.apply()
@@ -133,17 +140,23 @@ object MapPrefs {
     }
 }
 
-/** Botones + y − propios: actúan sobre el mapa que se está viendo (OpenStreetMap o Google). */
+/** Órdenes para el mapa que se está viendo (OpenStreetMap o Google): botones + y − propios, y llevarlo a un sitio. */
 object MapZoom {
     internal var zoomIn: (() -> Unit)? = null
     internal var zoomOut: (() -> Unit)? = null
+    /** Lleva el mapa a la vista que se calcule con su ancho y su alto en dp */
+    private var lleva: (((Double, Double) -> Vista?) -> Unit)? = null
 
-    internal fun attach(zIn: () -> Unit, zOut: () -> Unit) { zoomIn = zIn; zoomOut = zOut }
-    internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null } }
+    internal fun attach(zIn: () -> Unit, zOut: () -> Unit, va: ((Double, Double) -> Vista?) -> Unit) { zoomIn = zIn; zoomOut = zOut; lleva = va }
+    internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null; lleva = null } }
+
+    /** Mueve el mapa hasta que se vean todos los puntos, dejando libre lo que tapan los botones ([arriba]) y las tarjetas ([abajo]). */
+    fun encuadra(puntos: List<Pair<Double, Double>>, arriba: Double, abajo: Double, zoomMax: Double = 15.5) { lleva?.invoke { w, h -> Encuadre.de(puntos, w, h, arriba, abajo, zoomMax = zoomMax) } }
+    fun va(lat: Double, lon: Double, zoom: Double) { lleva?.invoke { _, _ -> Vista(lat, lon, zoom) } }
 }
 
 /** Una línea a pintar en el mapa. Lleva un borde blanco para que se distinga sobre cualquier mapa. */
-data class MapLine(val points: List<TrackPt>, val color: Int, val width: Float = 5f, val discontinua: Boolean = false)
+data class MapLine(val points: List<TrackPt>, val color: Int, val width: Float = 5f, val discontinua: Boolean = false, val borde: Int = if (discontinua) 0xB3101816.toInt() else android.graphics.Color.WHITE)
 
 /** Un marcador a pintar en el mapa (salida, llegada, waypoints, rutas del explorador...). */
 data class MapPin(
@@ -179,7 +192,7 @@ fun OsmMap(
     onMapMoved: ((BoundingBox, Double) -> Unit)? = null,
     /** El usuario ha movido el mapa con el dedo */
     onArrastre: (() -> Unit)? = null,
-    /** Toque y pulsación larga en un sitio del mapa (solo en los mapas libres) */
+    /** Toque y pulsación larga en un sitio del mapa */
     onToque: ((Double, Double) -> Unit)? = null,
     onPulsacion: ((Double, Double) -> Unit)? = null,
 ) {
@@ -194,7 +207,7 @@ fun OsmMap(
     Box(modifier.clipToBounds()) {
         if (useGoogle) GoogleMapView(
             Modifier.matchParentSize(), layer.googleType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
-            initialCenter, initialZoom, onMapMoved, onArrastre,
+            initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion,
         ) else {
             OsmdroidMap(
                 Modifier.matchParentSize(), layer, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
@@ -246,6 +259,7 @@ private fun OsmdroidMap(
             if (interactivo) {
                 val dens = context.resources.displayMetrics.density
                 overlays.add(ScaleBarOverlay(this).apply {
+                    setMaxLength(1.2f) // corta, para que no llegue al botón del centro
                     setAlignBottom(true); setAlignRight(false); setCentred(false)
                     setScaleBarOffset((10 * dens).toInt(), (30 * dens).toInt())
                     textPaint.setShadowLayer(3 * dens, 0f, 0f, android.graphics.Color.WHITE)
@@ -274,7 +288,10 @@ private fun OsmdroidMap(
 
     if (interactivo) DisposableEffect(map) {
         val zIn: () -> Unit = { map.controller.zoomIn() }
-        MapZoom.attach(zIn) { map.controller.zoomOut() }
+        MapZoom.attach(zIn, { map.controller.zoomOut() }) { f ->
+            val d = map.resources.displayMetrics.density
+            f((map.width / d).toDouble(), (map.height / d).toDouble())?.let { v -> map.controller.animateTo(GeoPoint(v.lat, v.lon), v.zoom.coerceIn(map.minZoomLevel, map.maxZoomLevel), 550L) }
+        }
         onDispose { MapZoom.detach(zIn) }
     }
 
@@ -339,7 +356,7 @@ private class MapState {
     var compass: CompassOverlay? = null
     var centrado: Pair<Double, Double>? = null
 
-    private class Linea(var puntos: List<TrackPt>, val color: Int, val ancho: Float, val discontinua: Boolean, val borde: Polyline, val linea: Polyline)
+    private class Linea(var puntos: List<TrackPt>, val color: Int, val ancho: Float, val discontinua: Boolean, val tonoBorde: Int, val borde: Polyline, val linea: Polyline)
     private val pintadas = ArrayList<Linea>()
     private var pines: List<MapPin> = emptyList()
     private val marcas = ArrayList<Marker>()
@@ -348,7 +365,7 @@ private class MapState {
 
     fun lineas(m: MapView, nuevas: List<MapLine>) {
         val validas = nuevas.filter { it.points.size >= 2 }
-        val iguales = validas.size == pintadas.size && validas.zip(pintadas).all { (n, p) -> n.color == p.color && n.width == p.ancho && n.discontinua == p.discontinua }
+        val iguales = validas.size == pintadas.size && validas.zip(pintadas).all { (n, p) -> n.color == p.color && n.width == p.ancho && n.discontinua == p.discontinua && n.borde == p.tonoBorde }
         if (!iguales) {
             pintadas.forEach { m.overlays.remove(it.borde); m.overlays.remove(it.linea) }
             pintadas.clear()
@@ -362,8 +379,8 @@ private class MapState {
                     isGeodesic = false; infoWindow = null
                 }
                 pintadas += Linea(
-                    l.points, l.color, l.width, l.discontinua,
-                    poli(if (l.discontinua) 0xB3101816.toInt() else android.graphics.Color.WHITE, l.width + 3f),
+                    l.points, l.color, l.width, l.discontinua, l.borde,
+                    poli(l.borde, l.width + 3f),
                     poli(l.color, l.width).apply { if (l.discontinua) outlinePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(7 * dens, 9 * dens), 0f) },
                 )
             }
@@ -447,10 +464,20 @@ fun startEndPins(points: List<TrackPt>): List<MapPin> {
  */
 fun <T> agrupa(items: List<T>, zoom: Double, lat: (T) -> Double, lon: (T) -> Double, px: Int = 64): List<List<T>> {
     val grados = 360.0 / (256 * Math.pow(2.0, zoom)) * px
-    return items.groupBy { i ->
-        val y = Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat(i)) / 2))) // Mercator: casillas iguales en pantalla
-        Math.floor(lon(i) / grados).toLong() to Math.floor(y / grados).toLong()
-    }.values.toList()
+    fun y(i: T) = Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat(i)) / 2))) // Mercator: casillas iguales en pantalla
+    class Monton(var x: Double, var y: Double, val l: MutableList<T>)
+    val montones = items.groupBy { i -> Math.floor(lon(i) / grados).toLong() to Math.floor(y(i) / grados).toLong() }.values
+        .map { g -> Monton(g.sumOf { lon(it) } / g.size, g.sumOf { y(it) } / g.size, g.toMutableList()) }.sortedByDescending { it.l.size }
+    // Dos montones de casillas vecinas pueden quedar uno encima del otro: el pequeño se une al grande
+    val junto = grados * 0.7; val fin = ArrayList<Monton>()
+    for (m in montones) {
+        val c = fin.firstOrNull { Math.hypot(it.x - m.x, it.y - m.y) < junto }
+        if (c == null) fin += m else {
+            val n = c.l.size + m.l.size
+            c.x = (c.x * c.l.size + m.x * m.l.size) / n; c.y = (c.y * c.l.size + m.y * m.l.size) / n; c.l += m.l
+        }
+    }
+    return fin.map { it.l }
 }
 
 /** Botón redondo de los que flotan sobre el mapa. */
