@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.GpsOff
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -62,6 +63,7 @@ import com.iparsan.maprog.recording.RecStatus
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
 import com.iparsan.maprog.recording.SenalGps
+import com.iparsan.maprog.remote.EnVivo
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.ui.components.*
 import com.iparsan.maprog.ui.theme.Granada
@@ -93,6 +95,8 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
     var verEmergencia by remember { mutableStateOf(false) }
     var centrar by remember { mutableStateOf(true) }
     var senalado by remember { mutableStateOf<TrackPt?>(null) }
+    var verVivo by remember { mutableStateOf(false) }
+    val vivo by EnVivo.estado.collectAsStateWithLifecycle()
     var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     val pide = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -150,6 +154,7 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
                     Ajustes.cambia { it.copy(voz = !it.voz) }
                     Toast.makeText(ctx, if (aj.voz) "Voz desactivada" else "Te avisará por voz de los desvíos y cada kilómetro", Toast.LENGTH_SHORT).show()
                 }
+                if (rec.active && Social.enabled) BotonMapa(Icons.Filled.Sensors, if (vivo != null) "Compartiendo dónde estás" else "Compartir dónde estoy", activo = vivo != null) { verVivo = true }
                 if (rec.active || lat != null) Surface(onClick = { verEmergencia = true }, shape = CircleShape, color = Color(0xFFB3261E), contentColor = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(46.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Sos, "Emergencia", Modifier.size(26.dp)) }
                 }
@@ -209,17 +214,19 @@ fun RecordScreen(onSaved: (Long) -> Unit) {
             else { Recorder.addWaypoint(w.copy(lat = la, lon = lo, ele = rec.lastEle)); verPunto = false }
         },
     )
+    if (verVivo) HojaEnVivo(rec) { verVivo = false }
     if (verEmergencia) Emergencia(lat, lon, if (rec.active) rec.lastEle.takeIf { rec.hayAltitud } else previa?.takeIf { it.hasAltitude() }?.let { it.altitude - Altimetro.aproximado(it.latitude, it.longitude) }, rec.accuracyM.takeIf { rec.active } ?: previa?.accuracy) { verEmergencia = false }
     if (verGuardar) GuardarRuta(
         rec,
         onSeguir = { verGuardar = false; Recorder.resume(); RecordingService.start(ctx) },
-        onDescartar = { verGuardar = false; RecordingService.stop(ctx); Recorder.reset() },
+        onDescartar = { verGuardar = false; MaprogApp.instance.enSegundoPlano { EnVivo.termina(ctx.applicationContext) }; RecordingService.stop(ctx); Recorder.reset() },
         onGuardar = { nombre, desc, dificultad, publica ->
             scope.launch {
                 try {
                     // Primero se guarda y solo después se borra el diario: si algo falla, la grabación sigue ahí
                     val id = repo.saveRecorded(nombre, desc, rec.activity, dificultad, publica, rec.points, rec.waypoints, rec.stats, rec.elapsedMs() / 1000)
                     verGuardar = false
+                    MaprogApp.instance.enSegundoPlano { EnVivo.avanza(ctx.applicationContext, rec, ya = true); EnVivo.termina(ctx.applicationContext) }
                     RecordingService.stop(ctx); Recorder.reset()
                     onSaved(id)
                     if (publica && Social.currentUserId() != null) MaprogApp.instance.enSegundoPlano {

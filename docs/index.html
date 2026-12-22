@@ -79,6 +79,12 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
 .movil{border-radius:38px;border:9px solid var(--tinta);overflow:hidden;background:var(--tinta);line-height:0}
 .movil img{width:100%;height:auto;border-radius:29px}
 
+.extras{padding:110px 0}
+.extras h2{max-width:14em}
+.extras ul{display:grid;grid-template-columns:repeat(3,1fr);gap:54px 30px;margin:44px 0 0;padding:0;list-style:none}
+.extras img{display:block;width:100%;height:auto;aspect-ratio:.8;object-fit:cover;border-radius:20px;border:1px solid var(--linea,#D5DEDB)}
+.extras h3{margin:18px 0 4px;font-size:25px;line-height:1.15}
+.extras p{color:var(--suave);max-width:26em}
 .gratis{padding:110px 0}
 .gratis .ancho{display:grid;grid-template-columns:1.05fr .95fr;gap:40px 80px;align-items:start}
 .gratis p{color:#DCEBE8;font-size:20px;max-width:32em}
@@ -110,10 +116,12 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
   .texto{padding-bottom:0}
   .demo{width:100%;max-width:620px;margin-inline:auto}
   .busca .cab,.gratis .ancho,.dudas .ancho{grid-template-columns:1fr}
-  .rutas{grid-template-columns:1fr 1fr}
+  .rutas,.extras ul{grid-template-columns:1fr 1fr}
 }
 @media (max-width:820px){
-  .busca,.gratis,.instala{padding:76px 0}
+  .busca,.gratis,.instala,.extras{padding:76px 0}
+  .extras ul{gap:40px 14px;margin-top:30px}
+  .extras h3{font-size:20px}.extras p{font-size:16px}
   .dia{padding:76px 0 30px}
   .momento,.momento:nth-of-type(even){grid-template-columns:1fr;gap:34px;padding:46px 0}
   .momento:nth-of-type(even) .t{order:0}
@@ -138,6 +146,7 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
       <a class="logo" href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="163" height="40"></a>
       <a href="#rutas">Buscar rutas</a>
       <a href="#app">La app</a>
+      <a href="#funciones">Funciones</a>
       <a href="#dudas">Preguntas</a>
       <a class="boton" href="#instalar">Descargar</a>
     </nav>
@@ -204,9 +213,9 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
         <h3>Antes de salir, sabes a qué vas</h3>
         <ul>
           <li><b>Si te da tiempo.</b> Calcula lo que se tarda contando la subida y te avisa si se te hará de noche.</li>
-          <li><b>Qué tiempo hará</b> en el punto de salida, a su altitud y no a la del pueblo de al lado.</li>
+          <li><b>Qué tiempo hará</b> a la hora a la que pasas por cada punto, y a su altitud.</li>
           <li><b>Lo que cuesta.</b> El perfil enseña con colores dónde están las cuestas de verdad.</li>
-          <li><b>El mapa, contigo.</b> Lo descargas una vez y ya no necesitas cobertura.</li>
+          <li><b>El mapa, contigo.</b> Descargas la foto aérea o el topográfico y ya no necesitas cobertura.</li>
         </ul>
       </div>
       <div class="movil"><img src="/img/captura-ficha.webp" width="539" height="1168" loading="lazy" alt="Ficha de la etapa Pitres – Soportújar del GR 7: 11,7 km, 983 m de subida, previsión del tiempo y hora a la que anochece"></div>
@@ -215,7 +224,8 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
       <div class="t">
         <h3>En el camino, vas tranquilo</h3>
         <ul>
-          <li><b>Te avisa si te desvías.</b> Vibra, y si quieres habla. Tú eliges a cuántos metros, de 15 a 200.</li>
+          <li><b>Te avisa si te desvías.</b> Vibra a los metros que elijas, de 15 a 200.</li>
+          <li><b>Te habla si quieres:</b> cada giro, cada kilómetro y cada fuente.</li>
           <li><b>Sabes lo que queda:</b> kilómetros, metros por subir y a qué hora llegas.</li>
           <li><b>Graba con la pantalla apagada.</b> Si el móvil cierra la app, no se pierde nada.</li>
           <li><b>Un botón de emergencia</b> llama al 112 y te da las coordenadas para dictarlas.</li>
@@ -229,12 +239,27 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
         <ul>
           <li><b>Se queda en tu móvil.</b> No hace falta cuenta para grabar, guardar ni seguir rutas.</li>
           <li><b>La compartes si quieres.</b> Al publicarla se ocultan el principio, el final y las horas, para que nadie sepa dónde vives.</li>
-          <li><b>Ves tu año:</b> kilómetros, desnivel y rutas, mes a mes.</li>
-          <li><b>Entra y sale en GPX,</b> el formato que usan los relojes y las demás apps.</li>
+          <li><b>Ves tu año:</b> kilómetros, marcas, metas y un mapa con todo lo que has andado.</li>
+          <li><b>La arreglas:</b> recorta, une, parte o invierte el recorrido.</li>
+          <li><b>Entra y sale en GPX,</b> y en TCX con avisos de giro para el reloj.</li>
         </ul>
       </div>
       <div class="movil"><img src="/img/captura-perfil.webp" width="539" height="1168" loading="lazy" alt="Perfil con el resumen del año y las rutas grabadas"></div>
     </article>
+  </div>
+</section>
+
+<section class="extras" id="funciones">
+  <div class="ancho">
+    <h2>Y para preparar la salida a fondo</h2>
+    <ul>
+      <li><img src="/img/f-plan.webp" width="539" height="674" loading="lazy" alt="Planificador con una circular de 12,6 km dibujada sobre la foto aérea"><h3>Traza tu propia ruta</h3><p>Toca el mapa y el recorrido sigue los caminos. O pide una circular de los kilómetros que quieras.</p></li>
+      <li><img src="/img/f-3d.webp" width="539" height="674" loading="lazy" alt="Ruta dibujada sobre el relieve en tres dimensiones"><h3>Vuélala en 3D</h3><p>Recorre la ruta desde el aire, con la foto y el relieve de verdad, antes de pisarla.</p></li>
+      <li><img src="/img/f-cimas.webp" width="539" height="674" loading="lazy" alt="Perfil de Sierra Nevada con los nombres del Mulhacén, la Alcazaba y otras cimas"><h3>Ponle nombre a las cimas</h3><p>Apunta con la cámara y sabrás qué picos ves, a qué distancia están y cuánto miden.</p></li>
+      <li><img src="/img/f-gr.webp" width="539" height="674" loading="lazy" alt="Etapas del GR 240, con cinco marcadas como hechas"><h3>Completa un GR</h3><p>Todos los grandes recorridos de España, etapa a etapa. Marca las que hagas y mira lo que te queda.</p></li>
+      <li><img src="/img/f-papel.webp" width="539" height="674" loading="lazy" alt="Hoja de ruta para imprimir con el mapa topográfico y el perfil"><h3>Llévatela en papel</h3><p>Una hoja con el mapa, el perfil, las fuentes y las horas de paso, para la mochila o para el grupo.</p></li>
+      <li><img src="/img/f-tiempo.webp" width="539" height="674" loading="lazy" alt="Tabla con la previsión a la hora de paso por cada punto de la ruta"><h3>Elige bien la hora</h3><p>Mueve la hora de salida y mira qué tiempo te encontrarás arriba y al volver.</p></li>
+    </ul>
   </div>
 </section>
 

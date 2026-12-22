@@ -1,19 +1,24 @@
-name: Compilar APK
+name: Compilar y publicar
 
 on:
   push:
     branches: [main]
-    paths-ignore: ['docs/**', 'README.md']
+    paths-ignore: ['docs/**', 'README.md', 'supabase/**']
   pull_request:
-    paths-ignore: ['docs/**', 'README.md']
+    paths-ignore: ['docs/**', 'README.md', 'supabase/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -34,16 +39,27 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > keystore/maprog-release.jks
           fi
 
+      # Si una prueba falla, no se publica nada
+      - name: Pruebas
+        run: |
+          chmod +x gradlew
+          ./gradlew testWebDebugUnitTest --stacktrace
+
       - name: Compilar
         env:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleWebRelease --stacktrace
 
-      - name: Renombrar APK
-        run: cp app/build/outputs/apk/release/app-release.apk Ivaruta.apk
+      - name: Preparar el APK
+        id: apk
+        run: |
+          cp app/build/outputs/apk/web/release/app-web-release.apk Ivaruta.apk
+          echo "version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_OUTPUT"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs Ivaruta.apk | grep "SHA-256 digest" | tee firma.txt
+          # Con otra firma, Android no dejaría actualizar encima de la versión que ya tiene la gente
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then grep -q 6e0515211b7a2d264b358feaac48c18173f73a339e462985f47f47084e1cfabf firma.txt; fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -52,11 +68,14 @@ jobs:
 
       # Publica el APK en la página de Releases (descarga directa desde el móvil)
       - name: Publicar en Releases
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Ivaruta (compilación ${{ github.run_number }})
-          body: APK compilado automáticamente desde el commit ${{ github.sha }}. Instálalo en Android 8.0 o superior.
+          name: Ivaruta ${{ steps.apk.outputs.version }}
+          body: |
+            Descarga **Ivaruta.apk** desde el móvil y ábrelo. Para Android 8.0 o superior. Si ya tenías Ivaruta, se actualiza encima y conservas tus rutas.
+
+            Compilado automáticamente a partir de ${{ github.sha }}.
           files: Ivaruta.apk
           make_latest: true

@@ -88,4 +88,58 @@ class PremiumTest {
         assertEquals(90.0, h.cimas.first { it.sitio.nombre == "Este" }.azimut, 0.2)
         assertEquals("NE", Panorama.cardinal(50.0)); assertEquals(20.0, Panorama.diferencia(350.0, 10.0), 0.001)
     }
+
+    @Test fun `la voz avisa de cada giro una sola vez y a tiempo`() {
+        val p = listOf(pt(0.0, 0.0), pt(300.0, 0.0), pt(300.0, 300.0), pt(600.0, 300.0)); val g = Guia(p)
+        val dichos = (0..840 step 4).mapNotNull { m -> g.aviso(m.toDouble(), 4.0)?.let { m to it } }
+        assertEquals(2, dichos.size); assertTrue(dichos[0].first in 255..285); assertEquals("En 30 metros, gira a la derecha", dichos[0].second); assertTrue("izquierda" in dichos[1].second)
+        assertTrue(Guia(p).let { b -> (0..840 step 4).first { b.aviso(it.toDouble(), 25.0) != null } } < 250) // en bici, antes
+        assertEquals(600.0, g.proximo(310.0)!!.metros, 3.0)
+    }
+
+    @Test fun `la hora de paso cuenta que subiendo se tarda mas`() {
+        val p = (0..200).map { pt(it * 100.0, 0.0, if (it < 100) 500.0 else 500.0 + (it - 100) * 10) }; val ac = TrackMath.cumulative(p); val c = Ritmo.coste(p, ac)
+        assertEquals(0, Ritmo.segundosEn(p, ac, c, 0.0, 36_000)); assertEquals(36_000, Ritmo.segundosEn(p, ac, c, ac.last(), 36_000)); assertTrue(Ritmo.segundosEn(p, ac, c, ac.last() / 2, 36_000) < 16_000)
+    }
+
+    @Test fun `el tiempo por horas se lee y da un consejo`() {
+        val h = 500_000L
+        val v = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<com.iparsan.maprog.remote.Prevision>("""{"altitud":3400,"dias":[],"horas":[[$h,-6.5,45,0,"clearsky_day"],[${h + 1},-7,62,1.5,"heavysnow"]]}""")
+        assertEquals(-6.5, v.a(h * 3_600_000 + 600_000)!!.grados, 0.0); assertEquals(62.0, v.a((h + 1) * 3_600_000 + 60_000)!!.viento, 0.0); assertNull(v.a((h + 9) * 3_600_000))
+        assertTrue(v.porHoras[0].sensacion < -15); assertTrue("Viento muy fuerte" in com.iparsan.maprog.ui.trail.consejo(v.porHoras)!!); assertNull(com.iparsan.maprog.ui.trail.consejo(emptyList()))
+        // El servidor antiguo no manda las horas
+        assertTrue(kotlinx.serialization.json.Json.decodeFromString<com.iparsan.maprog.remote.Prevision>("""{"altitud":10,"dias":[]}""").porHoras.isEmpty())
+    }
+
+    @Test fun `rutas que pasan por un sitio`() {
+        Pasos.prepara(java.util.zip.GZIPInputStream(java.io.File("src/main/assets/pasos.bin").inputStream()).readBytes())
+        assertTrue(Pasos.por(36.9613, -3.3587).isNotEmpty()) // Capileira: GR 7 y GR 240 cerca
+        assertTrue(Pasos.por(39.5, -9.9).isEmpty()) // el Atlántico
+    }
+
+    @Test fun `los GR se agrupan con sus variantes y las etapas van en orden`() {
+        fun e(n: String, km: Double) = com.iparsan.maprog.remote.EtapaGr(n, n, n.substringBefore(". "), km * 1000)
+        val g = com.iparsan.maprog.ui.gr.Grs.agrupa(listOf(e("GR-7. Etapa 10. A-B", 10.0), e("GR-7. Etapa 02. C-D", 12.0), e("GR-7.9. Etapa 01. E-F", 5.0), e("GR-70. Etapa 01. X-Y", 3.0)))
+        assertEquals(listOf("GR 7", "GR 70"), g.map { it.ref }); assertEquals(listOf("GR-7. Etapa 02. C-D", "GR-7. Etapa 10. A-B", "GR-7.9. Etapa 01. E-F"), g[0].etapas.map { it.name })
+    }
+
+    @Test fun `semanas, racha y marcas`() {
+        val z = java.time.ZoneId.of("Europe/Madrid"); val hoy = java.time.LocalDate.of(2026, 12, 22)
+        fun r(dia: String, km: Double, sube: Double = 0.0) = com.iparsan.maprog.data.TrailEntity(name = dia, createdAt = java.time.LocalDate.parse(dia).atTime(12, 0).atZone(z).toInstant().toEpochMilli(), distanceM = km * 1000, elevGainM = sube, movingTimeS = (km * 900).toLong())
+        val l = listOf(r("2026-12-20", 12.0, 900.0), r("2026-12-19", 5.0), r("2026-12-10", 20.0, 100.0), r("2026-11-01", 8.0))
+        val s = com.iparsan.maprog.ui.stats.Resumen.semanas(l, 12, hoy, z); assertEquals(12, s.size); assertEquals(0.0, s.last().metros, 0.0); assertEquals(17_000.0, s[10].metros, 0.0); assertEquals(2, s[10].rutas)
+        assertEquals(2, com.iparsan.maprog.ui.stats.Resumen.racha(l, hoy, z)) // la semana recién empezada no la rompe
+        val m = com.iparsan.maprog.ui.stats.Resumen.marcas(l); assertEquals("2026-12-10", m[0].ruta.name); assertEquals("2026-12-20", m[1].ruta.name)
+    }
+
+    @Test fun `el envio en directo lleva puntos cortos`() {
+        val p = com.iparsan.maprog.remote.EnVivo.paquete(listOf(TrackPt(37.1234567891, -3.1234567891, 1200.6, 1_700_000_000_999)))
+        assertEquals("[[37.123457,-3.123457,1201,1700000000]]", p.toString())
+    }
+
+    @Test fun `una zona del mapa tiene las teselas justas`() {
+        val o = com.iparsan.maprog.ui.components.OfflineMaps
+        val t = o.tilesCaja(37.0, -3.4, 37.1, -3.3, 16); assertTrue(t.size in 400..900); assertEquals(16, t.maxOf { org.osmdroid.util.MapTileIndex.getZoom(it) })
+        assertTrue(o.tilesCaja(36.0, -7.0, 43.0, 3.0, 17).isEmpty()); assertTrue(o.tilesCaja(36.7, -4.0, 37.4, -3.0, 17).size <= 9000)
+    }
 }

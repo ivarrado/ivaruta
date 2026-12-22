@@ -69,7 +69,12 @@ import com.iparsan.maprog.ui.cimas.CimasScreen
 import com.iparsan.maprog.ui.explore.ExploreScreen
 import com.iparsan.maprog.ui.importar.EnlacesRuta
 import com.iparsan.maprog.ui.importar.ImportarWebScreen
+import com.iparsan.maprog.ui.gr.GrEtapasScreen
+import com.iparsan.maprog.ui.gr.GrScreen
+import com.iparsan.maprog.ui.mapas.ZonasScreen
 import com.iparsan.maprog.ui.plan.PlanScreen
+import com.iparsan.maprog.ui.stats.StatsScreen
+import com.iparsan.maprog.ui.tresd.TresDScreen
 import com.iparsan.maprog.ui.profile.AjustesScreen
 import com.iparsan.maprog.ui.profile.ListScreen
 import com.iparsan.maprog.ui.profile.ProfileScreen
@@ -93,6 +98,9 @@ object Routes {
     /** Planificador, con un destino ya puesto si se indica */
     fun plan(lat: Double, lon: Double) = "planificar/${lat.toFloat()}/${lon.toFloat()}"
     const val AJUSTES = "ajustes"
+    const val ZONAS = "zonas"
+    const val NUMEROS = "numeros"
+    const val GR = "gr"
     fun localTrail(id: Long) = "trail/local/$id"
     fun remoteTrail(id: String) = "trail/remote/$id"
     fun user(id: String) = "user/$id"
@@ -190,7 +198,7 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
     // Iconos de la barra de estado: blancos sobre el verde de la marca y las fotos; oscuros en las pantallas claras
     val actividad = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(route, oscuro) {
-        val claras = route in setOf(Routes.AJUSTES, "user/{id}", "list/{id}", Routes.IMPORTAR)
+        val claras = route in setOf(Routes.AJUSTES, Routes.ZONAS, Routes.NUMEROS, Routes.GR, "gr/{ref}", "user/{id}", "list/{id}", Routes.IMPORTAR)
         actividad?.window?.let { w -> WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = claras && !oscuro }
     }
     LaunchedEffect(destino) {
@@ -205,7 +213,7 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
             NavHost(nav, startDestination = Routes.EXPLORE) {
-                composable(Routes.EXPLORE) { ExploreScreen({ nav.navigate(Routes.remoteTrail(it)) }, { nav.navigate(Routes.localTrail(it)) }, { nav.navigate(Routes.user(it)) }) }
+                composable(Routes.EXPLORE) { ExploreScreen({ nav.navigate(Routes.remoteTrail(it)) }, { nav.navigate(Routes.localTrail(it)) }, { nav.navigate(Routes.user(it)) }, onGr = { nav.navigate(Routes.GR) }) }
                 composable(Routes.RECORD) { RecordScreen(onSaved = { id -> nav.navigate(Routes.localTrail(id)) }) }
                 composable(Routes.PLAN) { PlanScreen { id -> nav.navigate(Routes.localTrail(id)) } }
                 composable("planificar/{lat}/{lon}", listOf(navArgument("lat") { type = NavType.FloatType }, navArgument("lon") { type = NavType.FloatType })) { e ->
@@ -219,18 +227,23 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
                     ProfileScreen(
                         onOpenLocal = { nav.navigate(Routes.localTrail(it)) }, onOpenUser = { nav.navigate(Routes.user(it)) }, onOpenList = { nav.navigate(Routes.list(it)) },
                         onImportarWeb = { nav.navigate(Routes.importar(null)) }, onAjustes = { nav.navigate(Routes.AJUSTES) },
-                        onExplorar = { nav.goTab(Routes.EXPLORE) }, onGrabar = { nav.goTab(Routes.RECORD) },
+                        onExplorar = { nav.goTab(Routes.EXPLORE) }, onGrabar = { nav.goTab(Routes.RECORD) }, onNumeros = { nav.navigate(Routes.NUMEROS) }, onGr = { nav.navigate(Routes.GR) },
                     )
                 }
-                composable(Routes.AJUSTES) { AjustesScreen { nav.popBackStack() } }
+                composable(Routes.AJUSTES) { AjustesScreen({ nav.popBackStack() }) { nav.navigate(Routes.ZONAS) } }
+                composable(Routes.ZONAS) { ZonasScreen { nav.popBackStack() } }
+                composable(Routes.NUMEROS) { StatsScreen({ nav.popBackStack() }) { nav.navigate(Routes.localTrail(it)) } }
+                composable(Routes.GR) { GrScreen({ nav.popBackStack() }) { nav.navigate("gr/${Uri.encode(it)}") } }
+                composable("gr/{ref}") { e -> GrEtapasScreen(e.arguments?.getString("ref").orEmpty(), { nav.popBackStack() }) { nav.navigate(Routes.remoteTrail(it)) } }
+                composable("tresd/{tipo}/{id}") { e -> val id = e.arguments?.getString("id").orEmpty(); val local = e.arguments?.getString("tipo") == "local"; TresDScreen(if (local) id.toLongOrNull() else null, id.takeIf { !local }) { nav.popBackStack() } }
                 composable(Routes.IMPORTAR, listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
                     ImportarWebScreen(e.arguments?.getString("url"), { nav.popBackStack() }, { id -> nav.navigate(Routes.localTrail(id)) { popUpTo(Routes.IMPORTAR) { inclusive = true } } })
                 }
                 composable("trail/local/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                    TrailDetailScreen(e.arguments?.getLong("id"), null, { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) })
+                    TrailDetailScreen(e.arguments?.getLong("id"), null, { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) }, { nav.navigate("tresd/local/${e.arguments?.getLong("id")}") }, { nav.goTab(Routes.PROFILE) })
                 }
                 composable("trail/remote/{id}") { e ->
-                    TrailDetailScreen(null, e.arguments?.getString("id"), { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) })
+                    TrailDetailScreen(null, e.arguments?.getString("id"), { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) }, { nav.navigate("tresd/remote/${e.arguments?.getString("id")}") }, { nav.goTab(Routes.PROFILE) })
                 }
                 composable("user/{id}") { e -> UserScreen(e.arguments?.getString("id") ?: "", { nav.popBackStack() }, { nav.navigate(Routes.remoteTrail(it)) }) }
                 composable("list/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e -> ListScreen(e.arguments?.getLong("id") ?: 0, { nav.popBackStack() }, { nav.navigate(Routes.localTrail(it)) }) }

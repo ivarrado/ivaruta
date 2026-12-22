@@ -109,7 +109,7 @@ object OfflineMaps {
     }
 
     /** Hay alguna foto aérea descargada: sin conexión se puede enseñar. Si no, se enseña el topográfico. */
-    val hayFotos: Boolean get() = downloaded.keys.any { it.startsWith(Kind.SATELITE.prefix) }
+    val hayFotos: Boolean get() = downloaded.keys.any { it.startsWith(Kind.SATELITE.prefix) || it.startsWith("zona${Kind.SATELITE.ordinal}:") }
 
     fun key(localId: Long, kind: Kind = Kind.TOPO) = kind.prefix + localId
 
@@ -148,16 +148,38 @@ object OfflineMaps {
         }
     }
 
+    /** Teselas de un rectángulo. Para no pasar del máximo se renuncia a los niveles más cercanos. */
+    fun tilesCaja(sur: Double, oeste: Double, norte: Double, este: Double, zMaxInicial: Int): Set<Long> {
+        var zMax = zMaxInicial
+        while (true) {
+            val set = LinkedHashSet<Long>()
+            for (z in Z_MIN..zMax) {
+                val n = 1 shl z
+                fun y(lat: Double) = floor((1.0 - ln(tan(Math.toRadians(lat)) + 1.0 / cos(Math.toRadians(lat))) / PI) / 2.0 * n).toInt().coerceIn(0, n - 1)
+                fun x(lon: Double) = floor((lon + 180.0) / 360.0 * n).toInt().coerceIn(0, n - 1)
+                if ((x(este) - x(oeste) + 1L) * (y(sur) - y(norte) + 1L) > MAX_ZONA) { set.clear(); break }
+                for (i in x(oeste)..x(este)) for (j in y(norte)..y(sur)) set.add(MapTileIndex.getTileIndex(z, i, j))
+            }
+            if (set.isNotEmpty() && set.size <= MAX_ZONA) return set
+            if (zMax <= 13) return emptySet()
+            zMax--
+        }
+    }
+    private const val MAX_ZONA = 9000
+
     fun estimatedMb(points: List<TrackPt>, kind: Kind = Kind.TOPO): Int =
         ((tilesFor(points, kind.zMax).size * kind.mediaBytes) / 1_000_000L).toInt().coerceAtLeast(1)
 
     /** Descarga (en segundo plano) el mapa de la ruta. Si ya está o se está descargando, no hace nada. */
-    fun download(key: String, name: String, points: List<TrackPt>, kind: Kind = Kind.TOPO) {
+    fun download(key: String, name: String, points: List<TrackPt>, kind: Kind = Kind.TOPO) = descarga(key, name, kind) { tilesFor(points, kind.zMax) }
+    fun descargaZona(name: String, caja: DoubleArray, kind: Kind) = descarga("zona${kind.ordinal}:${System.currentTimeMillis()}", name, kind) { tilesCaja(caja[0], caja[1], caja[2], caja[3], kind.zMax) }
+
+    private fun descarga(key: String, name: String, kind: Kind, cuales: () -> Set<Long>) {
         val src = kind.source
         if (downloaded.containsKey(key) || progress[key]?.finished == false) return
         if (!Connectivity.online.value) return
         scope.launch {
-            val tiles = tilesFor(points, kind.zMax).toList()
+            val tiles = cuales().toList()
             progress[key] = Progress(0, tiles.size)
             val writer = SqlTileWriter()
             val caducidad = System.currentTimeMillis() + 365L * 24 * 3600 * 1000 // se guardan un año
@@ -206,6 +228,9 @@ object OfflineMaps {
         val c = key(localId, k)
         downloaded.remove(c); progress.remove(c); prefs?.edit()?.remove(c)?.apply()
     }
+
+    /** Olvida una zona descargada. */
+    fun olvidaZona(clave: String) { downloaded.remove(clave); progress.remove(clave); prefs?.edit()?.remove(clave)?.apply() }
 
     fun totalBytes(): Long = downloaded.values.sumOf { it.bytes }
 

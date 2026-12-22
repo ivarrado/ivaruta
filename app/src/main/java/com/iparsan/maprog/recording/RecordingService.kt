@@ -28,10 +28,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.iparsan.maprog.R
+import com.iparsan.maprog.remote.EnVivo
 import com.iparsan.maprog.ui.MainActivity
 import com.iparsan.maprog.util.Altimetro
 import com.iparsan.maprog.util.Fmt
 import com.iparsan.maprog.util.FollowEvent
+import com.iparsan.maprog.util.Guia
 import com.iparsan.maprog.util.Seguidor
 import com.iparsan.maprog.util.TrackMath
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +60,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
     private val voz by lazy { Voz(this) }
     private var enMarcha = false
     private var kmAnunciado = 0
+    private var guia: Pair<FollowTarget, Guia>? = null
     private val nmea = OnNmeaMessageListener { frase, _ -> altimetro.nmea(frase) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -102,7 +105,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
             sm.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let { sm.registerListener(this, it, 1_000_000) }
         }
         scope.launch {
-            while (isActive) { delay(5000); if (enMarcha) { Recorder.compruebaSenal(); actualizaNotificacion() } }
+            while (isActive) { delay(5000); if (enMarcha) { Recorder.compruebaSenal(); actualizaNotificacion(); launch(Dispatchers.IO) { EnVivo.avanza(this@RecordingService, Recorder.state.value) } } }
         }
         // Si se cambia el modo de GPS en Ajustes, se aplica sin parar la grabación
         scope.launch { Ajustes.estado.map { it.modoGps }.distinctUntilChanged().drop(1).collect { pideGps() } }
@@ -143,6 +146,7 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
             if (location.hasBearing()) location.bearing.toDouble() else null,
         )
         ev.forEach { avisaEvento(it) }
+        if (ev.isEmpty()) anunciaGiro()
         anunciaKm()
     }
 
@@ -197,6 +201,14 @@ class RecordingService : Service(), LocationListener, SensorEventListener {
         // Con la app cerrada, el aviso sale también como notificación (y así llega al reloj, si llevas uno enlazado)
         if (ev == FollowEvent.BACK_ON_ROUTE) getSystemService(NotificationManager::class.java).cancel(NOTIF_AVISO)
         else avisa(titulo, texto)
+    }
+
+    /** El siguiente cruce, si se sigue una ruta con la voz puesta. */
+    private fun anunciaGiro() {
+        val s = Recorder.state.value; val f = s.follow ?: return
+        if (!Ajustes.actual.voz || !Ajustes.actual.vozGiros || s.status != RecStatus.RECORDING || !s.avance.empezada || s.avance.fuera || s.avance.terminada) return
+        val g = guia?.takeIf { it.first === f || it.first.points === f.points }?.second ?: Guia(f.points).also { guia = f to it }
+        g.aviso(s.avance.recorridoM, s.speedKmh)?.let { voz.di(it) }
     }
 
     private fun anunciaKm() {

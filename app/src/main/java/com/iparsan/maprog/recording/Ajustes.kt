@@ -26,6 +26,10 @@ data class Preferencias(
     /** Avisos hablados: desvíos y cada kilómetro */
     val voz: Boolean = false,
     val vozCadaKm: Boolean = true,
+    /** «En 50 metros, gira a la derecha» */
+    val vozGiros: Boolean = true,
+    /** Kilómetros que te propones cada semana (0 = sin meta) */
+    val metaSemanaKm: Int = 0,
     val pantallaEncendida: Boolean = false,
     val modoGps: ModoGps = ModoGps.PRECISO,
     val tema: Tema = Tema.SISTEMA,
@@ -56,6 +60,8 @@ object Ajustes {
             desvioM = p.getInt("desvioM", desvioAntiguo).coerceIn(DESVIOS.first(), DESVIOS.last()),
             voz = p.getBoolean("voz", d.voz),
             vozCadaKm = p.getBoolean("vozCadaKm", d.vozCadaKm),
+            vozGiros = p.getBoolean("vozGiros", d.vozGiros),
+            metaSemanaKm = p.getInt("metaSemanaKm", d.metaSemanaKm),
             pantallaEncendida = p.getBoolean("pantallaEncendida", d.pantallaEncendida),
             modoGps = enumOr(p.getString("modoGps", null), d.modoGps),
             tema = enumOr(p.getString("tema", null), d.tema),
@@ -69,7 +75,7 @@ object Ajustes {
         _estado.value = n
         prefs?.edit()?.apply {
             putBoolean("avisarDesvio", n.avisarDesvio); putBoolean("vibrar", n.vibrar); putInt("desvioM", n.desvioM)
-            putBoolean("voz", n.voz); putBoolean("vozCadaKm", n.vozCadaKm)
+            putBoolean("voz", n.voz); putBoolean("vozCadaKm", n.vozCadaKm); putBoolean("vozGiros", n.vozGiros); putInt("metaSemanaKm", n.metaSemanaKm)
             putBoolean("pantallaEncendida", n.pantallaEncendida)
             putString("modoGps", n.modoGps.name); putString("tema", n.tema.name)
             putInt("ocultarM", n.ocultarM); putBoolean("bienvenidaVista", n.bienvenidaVista)

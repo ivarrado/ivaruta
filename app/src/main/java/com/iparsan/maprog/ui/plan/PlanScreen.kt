@@ -109,6 +109,8 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
     var guardar by rememberSaveable { mutableStateOf(false) }
     var perfil by rememberSaveable { mutableStateOf(true) }
     var senalado by remember { mutableStateOf<TrackPt?>(null) }
+    // Una circular propuesta se enseña entera; al trazar a mano el mapa no se mueve solo
+    val encaja = remember(vm.plano) { vm.plano.recorrido.takeIf { vm.plano.tramos.size == vm.plano.puntos.size && it.size > 1 } }
 
     LaunchedEffect(Unit) {
         yo = Ubicacion.actual(ctx)?.let { it.latitude to it.longitude }
@@ -155,7 +157,7 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
                 }
                 OsmMap(
                     Modifier.fillMaxSize(), layer = MapPrefs.layer.let { if (it.isGoogle) com.iparsan.maprog.ui.components.MapLayer.IGN_ORTO else it }, lines = if (recorrido.size > 1) listOf(trackLine(recorrido)) else emptyList(), pins = pines,
-                    myLat = yo?.first, myLon = yo?.second, initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 14.5 else 6.3,
+                    myLat = yo?.first, myLon = yo?.second, fitTo = encaja, initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 14.5 else 6.3,
                     onToque = { a, b -> val i = vm.elegido; if (i != null) vm.mueve(i, a, b) else vm.marca(a, b) },
                 )
             }
@@ -211,7 +213,7 @@ fun PlanScreen(destino: Pair<Double, Double>? = null, onGuardada: (Long) -> Unit
     if (buscar) IrA({ buscar = false }) { la, lo -> centro = GeoPoint(la, lo); buscar = false }
     if (circular) Circular(vm.trabajando, { circular = false }) { km ->
         val d = p.puntos.firstOrNull()?.let { it.lat to it.lon } ?: yo
-        if (d == null) Toast.makeText(ctx, "Marca antes el punto de salida en el mapa", Toast.LENGTH_LONG).show() else { vm.circular(d.first, d.second, km); centro = GeoPoint(d.first, d.second) }
+        if (d == null) Toast.makeText(ctx, "Marca antes el punto de salida en el mapa", Toast.LENGTH_LONG).show() else vm.circular(d.first, d.second, km)
         circular = false
     }
     if (guardar) {

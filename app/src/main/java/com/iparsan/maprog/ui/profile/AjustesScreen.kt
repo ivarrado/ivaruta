@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AjustesScreen(onBack: () -> Unit) {
+fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
     val ctx = LocalContext.current
     val abrir = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -59,6 +59,8 @@ fun AjustesScreen(onBack: () -> Unit) {
             Interruptor("Avisos hablados", "Dice los desvíos, los puntos de interés y el final de la ruta", a.voz) { v -> Ajustes.cambia { it.copy(voz = v) } }
             Interruptor("Cada kilómetro", "Kilómetro, tiempo y lo que queda", a.vozCadaKm, a.voz) { v -> Ajustes.cambia { it.copy(vozCadaKm = v) } }
 
+            Interruptor("Giros", "Te dice hacia dónde ir en cada cruce de la ruta que sigues", a.vozGiros, a.voz) { v -> Ajustes.cambia { it.copy(vozGiros = v) } }
+
             Titulo("Grabación")
             ModoGps.entries.forEach { m -> Eleccion(m.label, m.detalle, a.modoGps == m) { Ajustes.cambia { it.copy(modoGps = m) } } }
             Interruptor("Pantalla siempre encendida", "Solo mientras grabas. Gasta bastante batería", a.pantallaEncendida) { v -> Ajustes.cambia { it.copy(pantallaEncendida = v) } }
@@ -76,6 +78,7 @@ fun AjustesScreen(onBack: () -> Unit) {
 
             Titulo("Mapas descargados")
             val n = OfflineMaps.downloaded.size
+            Enlace("Descargar una zona", "Para moverte por ella sin cobertura, sigas o no una ruta", f = onZonas)
             Enlace(if (n == 0) "No hay ninguno" else "Borrar los mapas descargados", if (n == 0) "Se descargan desde la ficha de cada ruta" else "$n ${if (n == 1) "mapa ocupa" else "mapas ocupan"} ${OfflineMaps.totalBytes() / 1_000_000} MB", n > 0) { borrarMapas = true }
 
             if (dentro) {
@@ -90,7 +93,7 @@ fun AjustesScreen(onBack: () -> Unit) {
             Enlace("Código fuente", "Software libre, licencia GPL-3.0") { abrir.openUri("https://github.com/ivarrado/ivaruta") }
             Text(
                 "Versión ${BuildConfig.VERSION_NAME}\n\nMapas: colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA), IGN y PNOA (CC BY 4.0 ign.es, scne.es) y Google.\n" +
-                    "Senderos homologados: FEDME, del Centro de Descargas del CNIG (CC BY 4.0).\nPrevisión: MET Norway (CC BY 4.0).\nLetra: Barlow, de Jeremy Tribby (OFL).",
+                    "Senderos señalizados en el mapa: waymarkedtrails.org (CC BY-SA).\nSenderos homologados: FEDME, del Centro de Descargas del CNIG (CC BY 4.0).\nCimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).\nRelieve: Terrain Tiles, en AWS Open Data.\nCaminos del planificador: BRouter y Valhalla, con datos de OpenStreetMap.\nVista 3D: MapLibre (BSD).\nPrevisión: MET Norway (CC BY 4.0).\nLetra: Barlow, de Jeremy Tribby (OFL).",
                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

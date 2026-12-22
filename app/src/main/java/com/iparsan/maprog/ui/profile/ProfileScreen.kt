@@ -67,7 +67,7 @@ fun resumenAnual(rutas: List<TrailEntity>, anio: Int, zona: ZoneId = ZoneId.syst
 
 @Composable
 fun ProfileScreen(
-    onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onOpenList: (Long) -> Unit, onImportarWeb: () -> Unit, onAjustes: () -> Unit, onExplorar: () -> Unit, onGrabar: () -> Unit,
+    onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onOpenList: (Long) -> Unit, onImportarWeb: () -> Unit, onAjustes: () -> Unit, onExplorar: () -> Unit, onGrabar: () -> Unit, onNumeros: () -> Unit = {}, onGr: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
@@ -117,6 +117,11 @@ fun ProfileScreen(
                     }
                     Spacer(Modifier.height(14.dp))
                     ResumenAnio(mias.orEmpty())
+                    Row(Modifier.padding(top = 14.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((n, ic, f) in listOf(Triple("Tus números", Icons.Filled.Insights, onNumeros), Triple("Tus GR", Icons.Filled.Flag, onGr))) Surface(f, Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Icon(ic, null, Modifier.size(20.dp)); Text(n, Modifier.padding(start = 9.dp), style = MaterialTheme.typography.labelLarge) }
+                        }
+                    }
                 }
             }
         }

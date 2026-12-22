@@ -218,7 +218,7 @@ drop policy if exists "quitar mi valoracion" on public.ratings;
 create policy "quitar mi valoracion" on public.ratings for delete to authenticated using ((select auth.uid()) = user_id);
 revoke all on public.ratings from anon, authenticated;
 grant select on public.ratings to anon, authenticated;
-grant insert, delete, update (stars) on public.ratings to authenticated;
+grant insert, delete, update on public.ratings to authenticated;
 
 -- Cómo está el camino, según quien acaba de hacerlo: se elige al comentar
 alter table public.comments add column if not exists conditions text[] not null default '{}';

@@ -7,6 +7,7 @@ import com.iparsan.maprog.remote.NewTrail
 import com.iparsan.maprog.remote.RemoteTrail
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.recording.Ajustes
+import com.iparsan.maprog.util.Exporta
 import com.iparsan.maprog.util.Fotos
 import com.iparsan.maprog.util.Gpx
 import com.iparsan.maprog.util.Privacidad
@@ -55,7 +56,13 @@ data class TrailFull(
     val ref: String? = null,
     val place: String? = null,
     val saved: Boolean = false,
+    /** Trazada en el planificador */
+    val planned: Boolean = false,
+    val rating: Double? = null,
+    val ratings: Int = 0,
 )
+
+enum class Formato(val extension: String, val mime: String) { GPX("gpx", "application/gpx+xml"), TCX("tcx", "application/vnd.garmin.tcx+xml"), KML("kml", "application/vnd.google-earth.kml+xml") }
 
 data class OfficialInfo(
     val trailType: String?,
@@ -87,7 +94,7 @@ class Repo(private val ctx: Context) {
             t.circular, t.isPublic, pts, wps,
             trailRank = TrackMath.trailRank(t.description.length, wps.count { it.photo != null }, wps.size, 0, 0),
             coverUrl = t.coverUrl, coverAttribution = t.coverAttribution, coverPage = t.coverPage,
-            ref = t.ref, place = t.place, saved = t.saved,
+            ref = t.ref, place = t.place, saved = t.saved, planned = t.planned,
         )
     }
 
@@ -105,12 +112,15 @@ class Repo(private val ctx: Context) {
         official = if (official) OfficialInfo(trailType, ref, town, province, community, operator, sourceUrl, attribution) else null,
         coverAttribution = coverAttribution,
         coverPage = coverPage,
-        ref = ref, place = lugar,
+        ref = ref, place = lugar, rating = rating, ratings = ratingsCount,
     )
 
     private fun parseIso(s: String): Long = try {
         java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
     } catch (_: Exception) { 0L }
+
+    /** El día en que se hizo la ruta, no el día en que se guarda o se importa. */
+    private fun fecha(p: List<TrackPt>) = p.firstOrNull { it.time > 0 }?.time?.takeIf { it in 946_684_800_000L..System.currentTimeMillis() } ?: System.currentTimeMillis()
 
     private fun filas(points: List<TrackPt>) = points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) }
     private fun filasWpt(w: List<Wpt>) = w.map {
@@ -126,7 +136,7 @@ class Repo(private val ctx: Context) {
         points: List<TrackPt>, waypoints: List<Wpt>, stats: TrackStats, totalS: Long,
     ): Long = withContext(Dispatchers.IO) {
         val entity = TrailEntity(
-            name = name, description = description, activity = activity, difficulty = difficulty,
+            name = name, description = description, activity = activity, difficulty = difficulty, createdAt = fecha(points),
             distanceM = stats.distanceM, elevGainM = stats.elevGainM, elevLossM = stats.elevLossM,
             maxEleM = stats.maxEleM, minEleM = stats.minEleM, movingTimeS = minOf(stats.movingTimeS, totalS), totalTimeS = totalS,
             circular = stats.circular, isPublic = isPublic, pendingUpload = isPublic,
@@ -195,21 +205,31 @@ class Repo(private val ctx: Context) {
         val s = TrackMath.stats(parsed.points)
         val name = (parsed.name?.trim()?.ifBlank { null } ?: uri.lastPathSegment?.substringAfterLast('/')?.removeSuffix(".gpx") ?: "Ruta importada").take(120)
         trails.insertFull(
-            TrailEntity(name = name, description = parsed.description ?: "", distanceM = s.distanceM,
+            TrailEntity(name = name, description = parsed.description ?: "", createdAt = fecha(parsed.points), distanceM = s.distanceM,
                 elevGainM = s.elevGainM, elevLossM = s.elevLossM, maxEleM = s.maxEleM, minEleM = s.minEleM,
                 movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS, circular = s.circular, trazo = Trazo.de(parsed.points)),
             filas(parsed.points), filasWpt(parsed.waypoints),
         )
     }
 
-    /** Escribe el GPX en caché y devuelve una Uri para compartirlo o abrirlo en otra app. */
-    suspend fun exportGpx(full: TrailFull): Uri = withContext(Dispatchers.IO) {
+    /** Archivo en la caché con el nombre de la ruta, listo para compartirlo con otra app. */
+    fun archivo(nombre: String, extension: String): Pair<File, Uri> {
         val dir = File(ctx.cacheDir, "exports").apply { mkdirs() }
-        val safe = full.name.replace(Regex("[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ _-]"), "").trim().ifBlank { "ruta" }
-        val f = File(dir, "$safe.gpx")
-        f.writeText(Gpx.write(full.name, full.description, full.activity, full.points, full.waypoints))
-        FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val f = File(dir, nombre.replace(Regex("[^A-Za-z0-9áéíóúüñçÁÉÍÓÚÜÑÇ _-]"), "").trim().take(60).ifBlank { "ruta" } + "." + extension)
+        return f to FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
     }
+
+    suspend fun exporta(full: TrailFull, formato: Formato): Uri = withContext(Dispatchers.IO) {
+        val (f, uri) = archivo(full.name, formato.extension)
+        val t = if (full.totalTimeS > 0) full.totalTimeS else Tiempo.estimado(full.distanceM, full.elevGainM, full.elevLossM, full.activity)
+        f.writeText(when (formato) {
+            Formato.GPX -> Gpx.write(full.name, full.description, full.activity, full.points, full.waypoints)
+            Formato.TCX -> Exporta.tcx(full.name, full.points, full.waypoints, t)
+            Formato.KML -> Exporta.kml(full.name, full.description, full.points, full.waypoints)
+        })
+        uri
+    }
+    suspend fun exportGpx(full: TrailFull): Uri = exporta(full, Formato.GPX)
 
     /**
      * Publica una ruta del móvil en la comunidad, con sus fotos. Antes se quitan las horas de cada punto y

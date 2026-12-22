@@ -1,0 +1,7 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Vista 3D</title>
+<link rel="stylesheet" href="maplibre-gl.css"><style>html,body,#mapa{margin:0;height:100%;background:#0F3D3A;overscroll-behavior:none}canvas{outline:none}</style></head>
+<body><div id="mapa"></div><script src="maplibre-gl.js"></script><script src="vuelo.js"></script><script>
+let v = null; const app = window.Ivaruta || { avisa() {}, listo() {}, falla() {} };
+function pon(puntos) { v = Vuelo("mapa", puntos, { avisa: (m, e, si) => app.avisa(m, e || 0, si), listo: () => app.listo(), falla: (e) => app.falla(e) }); }
+if (window.Ivaruta) pon(JSON.parse(window.Ivaruta.puntos()));
+</script></body></html>

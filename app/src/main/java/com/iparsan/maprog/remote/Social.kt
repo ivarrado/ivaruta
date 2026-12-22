@@ -70,6 +70,9 @@ data class RemoteTrail(
     /** Crédito de la foto de portada (autor y licencia) y su página de origen */
     @SerialName("cover_attribution") val coverAttribution: String? = null,
     @SerialName("cover_page") val coverPage: String? = null,
+    /** Nota media (1 a 5) y cuántas personas han votado */
+    val rating: Double? = null,
+    @SerialName("ratings_count") val ratingsCount: Int = 0,
 ) {
     val official: Boolean get() = source != "user"
     /** «Moclín, Granada» */
@@ -128,10 +131,33 @@ data class Comment(
     val username: String? = null,
     val text: String,
     @SerialName("created_at") val createdAt: String? = null,
+    /** Cómo estaba el camino (claves de [Estado]) */
+    val conditions: List<String> = emptyList(),
 )
 
 @Serializable
 data class NewComment(@SerialName("trail_id") val trailId: String, @SerialName("user_id") val userId: String, val text: String)
+
+@Serializable
+data class NewCommentEstado(@SerialName("trail_id") val trailId: String, @SerialName("user_id") val userId: String, val text: String, val conditions: List<String>)
+
+/** Estado del camino que se puede marcar al comentar. */
+enum class Estado(val clave: String, val label: String, val malo: Boolean = true) {
+    BIEN("bien", "En buen estado", false), BARRO("barro", "Barro"), NIEVE("nieve", "Nieve"), HIELO("hielo", "Hielo"), CORTADO("cortado", "Camino cortado"),
+    MALEZA("maleza", "Mucha maleza"), SENALES("mal_senalizado", "Mal señalizado"), FUENTE("fuente_seca", "Fuente seca"), PIEDRAS("desprendimiento", "Desprendimientos");
+    companion object { fun de(c: String) = entries.firstOrNull { it.clave == c } }
+}
+
+@Serializable
+data class Valoracion(@SerialName("trail_id") val trailId: String, @SerialName("user_id") val userId: String, val stars: Int)
+
+/** Una etapa de un sendero de Gran Recorrido, con lo justo para la lista. */
+@Serializable
+data class EtapaGr(
+    val id: String, val name: String, val ref: String? = null, @SerialName("distance_m") val distanceM: Double = 0.0, @SerialName("elev_gain_m") val elevGainM: Double = 0.0,
+    val difficulty: Int = 2, val province: String? = null, @SerialName("total_time_s") val totalTimeS: Long = 0, @SerialName("start_lat") val startLat: Double = 0.0, @SerialName("start_lon") val startLon: Double = 0.0,
+    @SerialName("cover_url") val coverUrl: String? = null,
+)
 
 @Serializable
 data class Clap(@SerialName("trail_id") val trailId: String, @SerialName("user_id") val userId: String)
@@ -183,6 +209,9 @@ data class SearchQuery(
     val bbox: DoubleArray? = null,
     val authorId: String? = null,
     val followedOnly: Boolean = false,
+    /** Rutas que pasan por un sitio marcado en el mapa: sus identificadores, y dónde se ha marcado */
+    val ids: Set<String>? = null,
+    val paso: Pair<Double, Double>? = null,
 )
 
 enum class Sort(val label: String) {
@@ -241,7 +270,7 @@ object Social {
         return when {
             e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
                 "Unable to resolve host" in m || "timeout" in m.lowercase() || "HTTP request to" in m -> "No hay conexión con el servidor. Comprueba tu cobertura y vuelve a intentarlo."
-            "PGRST202" in m || "PGRST205" in m || "Could not find" in m -> "Esta función todavía no está disponible. Escríbenos a yo@ivarrado.me y lo hacemos nosotros."
+            "PGRST202" in m || "PGRST204" in m || "PGRST205" in m || "Could not find" in m -> "Esta función todavía no está disponible. Si te corre prisa, escríbenos a yo@ivarrado.me."
             "row-level security" in m -> "No tienes permiso para hacer esto."
             "demasiad" in m -> m.lineSequence().first()
             m.isBlank() -> "Ha fallado algo. Vuelve a intentarlo."
@@ -369,6 +398,7 @@ object Social {
                     gte("start_lat", p.lat - dLat); lte("start_lat", p.lat + dLat)
                     gte("start_lon", p.lon - dLon); lte("start_lon", p.lon + dLon)
                 }
+                q.ids?.let { isIn("id", it.take(150)) }
                 q.authorId?.let { eq("user_id", it) }
                 followed?.let { isIn("user_id", it) }
                 if (q.near == null) q.bbox?.let { b ->
@@ -461,9 +491,31 @@ object Social {
 
     suspend fun deleteComment(id: String) { c().from("comments").delete { filter { eq("id", id) } } }
 
-    suspend fun addComment(trailId: String, text: String) {
+    suspend fun addComment(trailId: String, text: String, estado: Set<Estado> = emptySet()) {
         val uid = currentUserId() ?: error("Inicia sesión para comentar")
-        c().from("comments").insert(NewComment(trailId, uid, text))
+        if (estado.isEmpty()) c().from("comments").insert(NewComment(trailId, uid, text))
+        else c().from("comments").insert(NewCommentEstado(trailId, uid, text, estado.map { it.clave }))
+    }
+
+    /** Tu nota para esta ruta, o null si no la has puesto. */
+    suspend fun miNota(trailId: String): Int? {
+        val uid = currentUserId() ?: return null
+        return c().from("ratings").select { filter { eq("trail_id", trailId); eq("user_id", uid) } }.decodeSingleOrNull<Valoracion>()?.stars
+    }
+
+    suspend fun valora(trailId: String, estrellas: Int) {
+        val uid = currentUserId() ?: error("Inicia sesión para valorar")
+        c().from("ratings").upsert(Valoracion(trailId, uid, estrellas)) { onConflict = "trail_id,user_id" }
+    }
+
+    /** Todas las etapas de los GR. El servidor da como mucho mil filas por petición. */
+    suspend fun etapasGr(): List<EtapaGr> {
+        val out = ArrayList<EtapaGr>(); val col = io.github.jan.supabase.postgrest.query.Columns.list("id", "name", "ref", "distance_m", "elev_gain_m", "difficulty", "province", "total_time_s", "start_lat", "start_lon", "cover_url")
+        while (out.size < 6000) {
+            val l = c().from("trail_feed").select(col) { filter { eq("trail_type", "GR") }; order("name", Order.ASCENDING); order("id", Order.ASCENDING); range(out.size.toLong(), out.size + 999L) }.decodeList<EtapaGr>()
+            out += l; if (l.size < 1000) break
+        }
+        return out
     }
 
     suspend fun hasClapped(trailId: String): Boolean {

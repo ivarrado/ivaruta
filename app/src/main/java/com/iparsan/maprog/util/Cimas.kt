@@ -103,6 +103,16 @@ object Sitios {
 
 data class EnRuta(val sitio: Sitio, val metros: Double, val desvioM: Double)
 
+/** En un pueblo puede haber diez fuentes seguidas: se deja una cada [cadaM] metros de camino, mejor si tiene nombre. */
+fun List<EnRuta>.sinRepetir(cadaM: Double = 400.0): List<EnRuta> {
+    val out = ArrayList<EnRuta>()
+    for (e in sortedBy { it.metros }) {
+        val agua = e.sitio.tipo in "FM"; val i = if (agua) out.indexOfLast { it.sitio.tipo in "FM" && e.metros - it.metros < cadaM } else -1
+        if (i < 0) out += e else if (out[i].sitio.nombre.isEmpty() && e.sitio.nombre.isNotEmpty()) out[i] = e
+    }
+    return out.sortedBy { it.metros }
+}
+
 /** Una cima en el horizonte: hacia dónde queda, a qué distancia y con qué ángulo sobre la horizontal. */
 data class CimaVista(val sitio: Sitio, val distanciaM: Double, val azimut: Double, val angulo: Double, val visible: Boolean)
 

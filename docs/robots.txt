@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /confirmado.html
+Disallow: /vivo/
 Sitemap: https://ivaruta.app/sitemap.xml

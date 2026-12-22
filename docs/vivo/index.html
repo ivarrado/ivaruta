@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>En directo | Ivaruta</title>
+<meta name="description" content="Mira en el mapa por dónde va una ruta de Ivaruta.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F3D3A">
+<meta property="og:title" content="Mira por dónde va mi ruta">
+<meta property="og:description" content="Seguimiento en directo con Ivaruta.">
+<meta property="og:image" content="https://ivaruta.app/img/portada.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+<style>
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{padding:14px 0}
+header .ancho{display:flex;align-items:center;gap:20px;justify-content:space-between}
+#mapa{flex:1;min-height:0;z-index:0;background:#E7EDE4;font:400 13px/1.4 Barlow,sans-serif}
+#panel{padding:16px 0 calc(16px + env(safe-area-inset-bottom))}
+#panel h1{font-size:clamp(22px,3vw,32px);margin:0}
+#estado{margin:4px 0 12px;font-weight:600}
+#estado.viejo{color:#8A5A00}
+.cifras{margin:0}.cifras b{font-size:30px}
+.aviso{flex:1;display:grid;place-content:center;padding:20px}
+.aviso h1{font-size:clamp(30px,4vw,46px)}.aviso p{font-size:19px;max-width:34em;margin:14px 0 24px;color:var(--suave)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="marca-fondo"><div class="ancho"><a href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="130" height="32"></a><a class="boton" href="/#instalar">Descargar la app</a></div></header>
+<div id="mapa" aria-label="Mapa en directo" hidden></div>
+<main class="ancho" id="panel" hidden><h1 id="nombre"></h1><p id="estado" role="status"></p><ul class="cifras" id="cifras"></ul></main>
+<div class="aviso" id="aviso"><h1 id="aviso-t">Buscando la ruta</h1><p id="aviso-p"></p></div>
+<script src="/lib/leaflet/leaflet.js"></script>
+<script type="module">
+import { API, CLAVE, km, metros, tiempo, nodo } from "/js/comun.js";
+const $ = (id) => document.getElementById(id);
+// La clave va detrás de la almohadilla: el navegador no se la manda a nadie más que a nuestra base de datos
+const clave = location.hash.slice(1);
+const falla = (t, p) => { $("mapa").hidden = $("panel").hidden = true; $("aviso").hidden = false; $("aviso-t").textContent = t; $("aviso-p").textContent = p; };
+const puntos = []; let mapa, linea, yo, arrastrado = false, cada = 15000, fin = false;
+const hora = (d) => new Date(d).toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" });
+
+function crea(ruta) {
+  mapa = L.map("mapa", { zoomSnap: 0.5 });
+  const foto = L.layerGroup([L.tileLayer("https://www.ign.es/wmts/pnoa-ma?service=WMTS&request=GetTile&version=1.0.0&layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}", { maxZoom: 19, attribution: "PNOA e IGN, CC BY 4.0 scne.es" }),
+    L.tileLayer("https://www.ign.es/wmts/ign-base?service=WMTS&request=GetTile&version=1.0.0&layer=IGNBaseOrto&style=default&tilematrixset=GoogleMapsCompatible&format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}", { maxZoom: 19 })]);
+  const topo = L.tileLayer("https://www.ign.es/wmts/mapa-raster?service=WMTS&request=GetTile&version=1.0.0&layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}", { maxZoom: 18, maxNativeZoom: 17, attribution: "CC BY 4.0 ign.es" });
+  foto.addTo(mapa); L.control.layers({ "Foto aérea": foto, "Topográfico": topo }).addTo(mapa); mapa.attributionControl.setPrefix(false);
+  if (ruta.length > 1) L.polyline(ruta, { color: "#fff", weight: 5, opacity: .85, dashArray: "2 9" }).addTo(mapa);
+  L.polyline([], { color: "#fff", weight: 9 }).addTo(mapa); linea = [L.polyline([], { color: "#fff", weight: 9 }).addTo(mapa), L.polyline([], { color: "#C21858", weight: 5 }).addTo(mapa)];
+  yo = L.circleMarker([0, 0], { radius: 10, color: "#fff", weight: 4, fillColor: "#1A73E8", fillOpacity: 1 });
+  mapa.on("dragstart", () => { arrastrado = true; });
+  const todo = [...ruta, ...puntos.map((p) => [p[0], p[1]])];
+  todo.length ? mapa.fitBounds(L.latLngBounds(todo), { padding: [30, 30], maxZoom: 16 }) : mapa.setView([40.2, -3.7], 6);
+}
+
+async function mira() {
+  const r = await fetch(`${API}/rest/v1/rpc/vivo_mira`, { method: "POST", headers: { apikey: CLAVE, "Content-Type": "application/json" }, body: JSON.stringify({ clave, desde: puntos.length }) });
+  if (!r.ok) throw new Error(r.status);
+  const v = await r.json();
+  if (!v) { fin = true; return falla("Este enlace ya no está activo", "La ruta terminó hace más de 6 horas o quien la compartía dejó de hacerlo."); }
+  for (const p of v.puntos) puntos.push(p);
+  $("aviso").hidden = true; $("mapa").hidden = $("panel").hidden = false;
+  if (!mapa) crea(v.ruta); 
+  const ll = puntos.map((p) => [p[0], p[1]]); linea.forEach((l) => l.setLatLngs(ll));
+  const u = puntos.at(-1); if (u) { yo.setLatLng([u[0], u[1]]).addTo(mapa); if (!arrastrado && v.puntos.length && ll.length > v.puntos.length) mapa.panTo([u[0], u[1]]); }
+  $("nombre").textContent = `${v.quien}: ${v.nombre}`; document.title = `${v.nombre}, en directo | Ivaruta`;
+  // Con el reloj del servidor, para que un móvil con la hora mal no diga disparates
+  const hace = Math.max(0, (new Date(v.ahora) - (u ? u[3] * 1000 : new Date(v.actualizado))) / 60000), s = $("estado");
+  s.className = !v.termino && hace > 15 ? "viejo" : "";
+  s.textContent = v.termino ? `Ha terminado a las ${hora(v.termino)}` : !u ? "Todavía no ha llegado ninguna posición" : v.pausa ? `En pausa. Última posición a las ${hora(u[3] * 1000)}`
+    : hace > 15 ? `Última posición a las ${hora(u[3] * 1000)}, hace ${tiempo(hace * 60)}. Puede estar sin cobertura.` : hace < 2 ? "Posición de ahora mismo" : `Posición de hace ${Math.round(hace)} minutos`;
+  const dato = (p, q) => nodo("li", {}, nodo("b", {}, String(p[0]), p[1] && nodo("small", { textContent: p[1] })), nodo("span", { textContent: q }));
+  $("cifras").replaceChildren(dato(km(v.distancia), "Recorridos"), dato([tiempo((new Date(v.termino ?? v.ahora) - new Date(v.empezo)) / 1000)], "Desde que comparte"), ...(u && u[2] ? [dato(metros(u[2]), "Altitud")] : []), ...(v.bateria != null ? [dato([v.bateria, "%"], "Batería")] : []));
+  fin = !!v.termino;
+}
+async function bucle() {
+  try { await mira(); cada = 15000; } catch { if (!mapa) falla("No se ha podido cargar", "Comprueba la conexión. Se vuelve a intentar solo."); cada = Math.min(cada * 2, 120000); }
+  if (!fin) setTimeout(function otra() { document.hidden ? document.addEventListener("visibilitychange", bucle, { once: true }) : bucle(); }, cada);
+}
+/^[0-9a-f]{64}$/.test(clave) ? bucle() : falla("El enlace está incompleto", "Pide que te lo manden otra vez.");
+addEventListener("hashchange", () => location.reload());
+</script>
+</body>
+</html>

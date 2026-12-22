@@ -70,6 +70,23 @@ object Parciales {
     }
 }
 
+/** A qué altura del tiempo total se pasa por cada punto (0 a 1), contando que subiendo se tarda más. */
+object Ritmo {
+    fun coste(p: List<TrackPt>, ac: List<Double> = TrackMath.cumulative(p)): DoubleArray {
+        val c = DoubleArray(p.size)
+        for (i in 1 until p.size) { val de = p[i].ele - p[i - 1].ele; c[i] = c[i - 1] + (ac[i] - ac[i - 1]) / 4000 + (if (de > 0) de / 600 else -de / 1200) }
+        return c
+    }
+
+    /** Segundos desde la salida al pasar por [m] metros, si la ruta entera dura [total]. */
+    fun segundosEn(p: List<TrackPt>, ac: List<Double>, coste: DoubleArray, m: Double, total: Long): Long {
+        val fin = coste.lastOrNull() ?: return 0; if (fin <= 0) return 0
+        val i = ac.binarySearch(m).let { if (it >= 0) it else -it - 1 }.coerceIn(1, p.size - 1)
+        val t = if (ac[i] > ac[i - 1]) ((m - ac[i - 1]) / (ac[i] - ac[i - 1])).coerceIn(0.0, 1.0) else 1.0
+        return ((coste[i - 1] + (coste[i] - coste[i - 1]) * t) / fin * total).toLong()
+    }
+}
+
 /** Una jornada de una ruta de varios días. */
 data class Jornada(val dia: Int, val puntos: List<TrackPt>, val desdeM: Double, val hastaM: Double, val stats: TrackStats, val segundos: Long)
 
@@ -81,11 +98,7 @@ object Jornadas {
     fun reparte(p: List<TrackPt>, dias: Int, actividad: String, finales: List<Double> = emptyList()): List<Jornada> {
         if (p.size < 2 || dias < 1) return emptyList()
         val ac = TrackMath.cumulative(p)
-        val coste = DoubleArray(p.size)
-        for (i in 1 until p.size) {
-            val d = ac[i] - ac[i - 1]; val de = p[i].ele - p[i - 1].ele
-            coste[i] = coste[i - 1] + d / 1000 / 4.0 + (if (de > 0) de / 600 else -de / 1200)
-        }
+        val coste = Ritmo.coste(p, ac)
         val cortes = ArrayList<Double>(); cortes += 0.0
         for (k in 1 until dias) {
             val meta = coste.last() * k / dias
@@ -151,4 +164,22 @@ object Giros {
         }
         return out
     }
+}
+
+/** Va diciendo los giros mientras se sigue una ruta: una vez al acercarse y otra al llegar si hace falta. */
+class Guia(puntos: List<TrackPt>) {
+    val giros = Giros.de(puntos)
+    private val dichos = HashSet<Int>()
+
+    /** Qué hay que decir al estar en [recorridoM] metros de la ruta, yendo a [velocidadKmh]. null si nada. */
+    fun aviso(recorridoM: Double, velocidadKmh: Double): String? {
+        // Andando se avisa a unos 40 m; en bici, con más margen
+        val antes = (velocidadKmh / 3.6 * 9).coerceIn(35.0, 130.0)
+        val i = giros.indexOfFirst { it.metros > recorridoM - 8 && it.metros - recorridoM <= antes }
+        if (i < 0 || !dichos.add(i)) return null
+        val g = giros[i]; val faltan = g.metros - recorridoM
+        return if (faltan < 18) g.texto.replaceFirstChar { it.uppercase() } else "En ${(faltan / 10).toInt() * 10} metros, ${g.texto}"
+    }
+    /** El giro que viene, para enseñarlo en pantalla. */
+    fun proximo(recorridoM: Double): Giro? = giros.firstOrNull { it.metros > recorridoM + 3 }
 }

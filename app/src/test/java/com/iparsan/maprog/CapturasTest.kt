@@ -152,6 +152,31 @@ class CapturasTest {
     }
     @Test fun capas() { abre(); espera(2000); toca("Grabar"); espera(3000); pantalla.onAllNodes(hasContentDescription("Elegir mapa", substring = true)).onFirst().performClick(); espera(5000); foto("capas"); MapPrefs.alterna(com.iparsan.maprog.ui.components.Encima.PENDIENTES); MapPrefs.alterna(com.iparsan.maprog.ui.components.Encima.SENDEROS); espera(500)
         escena.close(); abre(); espera(1500); toca("Grabar"); espera(3000); foto("capas-puestas") }
+    private fun baja(f: Float = 0.7f) { pantalla.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.85f, endY = height * (0.85f - f), durationMillis = 900) }; espera(1200) }
+    private fun abreRuta(id: String) { escena = ActivityScenario.launch(android.content.Intent(app, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://ivaruta.app/ruta/?id=$id"))); hasta(hasText("Seguir ruta")); espera(4000) }
+    private fun va(ruta: String) { escena = ActivityScenario.launch(android.content.Intent(app, MainActivity::class.java).setAction("prueba.RUTA").putExtra("ruta", ruta)); espera(3000) }
+
+    @Test fun herramientas() {
+        abreRuta(PITRES); val l = pantalla.onAllNodes(hasScrollToNodeAction()).onFirst()
+        l.performScrollToNode(hasText("Tiempo por horas")); baja(0.25f); foto("pre-1")
+        toca("Tiempo por horas"); hasta(hasText("Llegada"), 25_000); espera(2000); foto("pre-tiempo"); pantalla.onAllNodes(isRoot()).onLast().performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.99f, durationMillis = 300) }; espera(2500)
+        toca("Hacerla en varios días"); espera(2500); foto("pre-jornadas"); pantalla.onAllNodes(isRoot()).onLast().performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.99f, durationMillis = 300) }; espera(2500)
+        l.performScrollToNode(hasText("En el camino")); baja(0.5f); foto("pre-camino"); l.performScrollToNode(hasText("Valoración")); baja(0.6f); foto("pre-valora")
+    }
+    @Test fun papel() = runBlocking<Unit> {
+        val t = app.repo.loadRemote(PITRES)!!; com.iparsan.maprog.util.Sitios.prepara(app); val s = com.iparsan.maprog.util.Sitios.enRuta(t.points, "FMRTVCAWOU", 130.0).filter { it.sitio.nombre.isNotEmpty() || it.sitio.tipo in "FMRT" }
+        java.io.File("build/capturas").mkdirs()
+        com.iparsan.maprog.util.Papel.postal(app, t).let { b -> java.io.FileOutputStream("build/capturas/postal.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        com.iparsan.maprog.util.Papel.hojas(app, t, s) { i, dibuja -> val b = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); c.drawColor(-1); c.scale(2f, 2f); dibuja(c); java.io.FileOutputStream("build/capturas/hoja-$i.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+    @Test fun recorridos() { va("gr"); hasta(hasText("GR 7"), 30_000); runBlocking { val g = com.iparsan.maprog.ui.gr.Grs.todos(app).first { it.ref == "GR 240" }; g.etapas.take(5).forEach { app.repo.hechas.pon(com.iparsan.maprog.data.HechaEntity(it.id, it.name, it.ref, 1)) } }; espera(1500); foto("gr-1"); toca("GR 240"); espera(1500); foto("gr-2") }
+    @Test fun numeros() {
+        graba(PITRES, "Pitres a Soportújar con el instituto", 1.0, 3); graba("9e755dc5-4d50-403e-8921-fe816d445064", "Gollizno con niebla", 1.0, 9); graba("ec50b40d-1bf1-4602-afc1-178664456ef0", "Vuelta por Padul", 1.0, 16); graba(PITRES, "Otra vez a Soportújar", 0.6, 40)
+        Ajustes.cambia { it.copy(metaSemanaKm = 25) }; va("numeros"); espera(3000); foto("num-1"); baja(0.8f); baja(0.4f); foto("num-2"); val id = runBlocking { graba(PITRES, "Con parciales", 1.0, 1) }; escena.close(); va("trail/local/$id"); hasta(hasText("Seguir ruta")); espera(3000)
+        val l = pantalla.onAllNodes(hasScrollToNodeAction()).onFirst(); l.performScrollToNode(hasText("Kilómetro a kilómetro")); baja(0.5f); foto("num-3"); l.performScrollToNode(hasText("Editar el recorrido")); toca("Editar el recorrido"); espera(6000); foto("num-4")
+    }
+    @Test fun zonas() { va("zonas"); espera(4000); foto("zonas"); escena.close(); abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); toca("Mapa"); espera(6000)
+        escena.onActivity { a -> androidx.lifecycle.ViewModelProvider(a) }; pantalla.onAllNodes(hasContentDescription("Acercar", substring = true)).onFirst().let { b -> repeat(2) { b.performClick(); espera(1500) } }; foto("paso") }
     @Test fun graba_libre() { abre(); toca("Grabar"); espera(8000); foto("graba-antes") }
 
     @Test fun perfil() {

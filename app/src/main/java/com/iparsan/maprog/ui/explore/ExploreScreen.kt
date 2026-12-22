@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Explore
@@ -81,7 +82,7 @@ fun RemoteTrail.ficha(aMetros: Double? = null) = FichaRuta(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, vm: ExploreViewModel = viewModel()) {
+fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit = {}, vm: ExploreViewModel = viewModel()) {
     val ctx = LocalContext.current
     var filtros by remember { mutableStateOf(false) }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) vm.cercaDeMi() }
@@ -99,7 +100,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
         FiltrosRapidos(vm, onFiltros = { filtros = true }, onCerca = ::cerca)
         Box(Modifier.fillMaxWidth().height(3.dp)) { if (vm.cargando && vm.rutas.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxSize()) {
-            if (vm.modoMapa) MapaRutas(vm, onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
+            if (vm.modoMapa) MapaRutas(vm, onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onGr, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
             Surface(
                 onClick = { vm.modoMapa = !vm.modoMapa },
                 modifier = Modifier.align(if (vm.modoMapa) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = 14.dp),
@@ -184,7 +185,7 @@ private fun Ficha(texto: String, icono: ImageVector?, activa: Boolean, onClick: 
 }
 
 @Composable
-private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (String) -> Unit, onOpenUser: (String) -> Unit, onQuitarFiltros: () -> Unit) {
+private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (String) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit, onQuitarFiltros: () -> Unit) {
     val ctx = LocalContext.current
     val q = vm.query
     val lista = rememberLazyListState()
@@ -202,6 +203,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
             }
         }
         val titulo = when {
+            q.paso != null -> "Pasan por aquí"
             q.text.isNotEmpty() -> null
             q.nearMe -> "Cerca de ti"
             q.near != null -> "Cerca de ${q.near.name}"
@@ -222,6 +224,15 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
                         Text("Ver las rutas que tengo cerca", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         Text("Usa tu ubicación solo para ordenar la lista", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
+                }
+            }
+        }
+        if (q.trailKinds == setOf("GR") || q.text.isEmpty() && q.paso == null && activeFilters(q) == 0) item {
+            Surface(onClick = onGr, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Matricula("GR", color = Granada)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("Grandes recorridos, etapa a etapa", style = MaterialTheme.typography.titleSmall); Text("Elige un GR y ve marcando lo que llevas hecho", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Icon(Icons.Filled.ChevronRight, null)
                 }
             }
         }
@@ -274,13 +285,20 @@ private fun MapaRutas(vm: ExploreViewModel, onOpen: (String) -> Unit) {
     }
     Box(Modifier.fillMaxSize()) {
         OsmMap(
-            Modifier.fillMaxSize(), layer = MapPrefs.layer, pins = pins,
+            Modifier.fillMaxSize(), layer = MapPrefs.layer, pins = vm.query.paso?.let { p -> pins + MapPin(p.first, p.second, "Aquí", Marca.Lupa) } ?: pins,
             myLat = vm.posicion?.first, myLon = vm.posicion?.second,
             initialCenter = centro ?: GeoPoint(40.2, -3.7), initialZoom = if (centro != null) 11.0 else 6.3,
+            onPulsacion = { a, b -> elegida = null; grupo = emptyList(); vm.buscaPaso(a, b) },
             onMapMoved = { b, z -> zoom = z; vm.buscaEnMapa(doubleArrayOf(b.latSouth, b.lonWest, b.latNorth, b.lonEast)) },
         )
         LayerPicker(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
-        if (vm.quedan) Text(
+        if (vm.query.paso != null) Surface({ vm.quitaPaso() }, Modifier.align(Alignment.TopCenter).padding(top = 72.dp), shape = RoundedCornerShape(10.dp), color = Pinsapo, contentColor = Color.White, shadowElevation = 4.dp) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (vm.cargando) "Buscando rutas que pasan por aquí" else if (vm.rutas.isEmpty()) "Ninguna ruta pasa por aquí" else if (vm.rutas.size == 1) "1 ruta pasa por aquí" else "${vm.rutas.size} rutas pasan por aquí", style = MaterialTheme.typography.labelLarge)
+                Icon(Icons.Filled.Close, "Quitar", Modifier.padding(start = 10.dp).size(18.dp))
+            }
+        } else if (zoom >= 11) Text("Mantén pulsado un sitio para ver qué rutas pasan por él", Modifier.align(Alignment.TopCenter).padding(top = 72.dp).clip(RoundedCornerShape(8.dp)).background(Pinsapo.copy(alpha = 0.86f)).padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        else if (vm.quedan) Text(
             "Acerca el mapa para ver todas", Modifier.align(Alignment.TopCenter).padding(top = 72.dp).clip(RoundedCornerShape(8.dp)).background(Pinsapo.copy(alpha = 0.86f)).padding(horizontal = 12.dp, vertical = 5.dp),
             color = Color.White, style = MaterialTheme.typography.labelMedium,
         )

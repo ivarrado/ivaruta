@@ -12,6 +12,7 @@ import com.iparsan.maprog.remote.RemoteTrail
 import com.iparsan.maprog.remote.SearchQuery
 import com.iparsan.maprog.remote.Social
 import com.iparsan.maprog.remote.Sort
+import com.iparsan.maprog.util.Pasos
 import com.iparsan.maprog.util.Ubicacion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +75,17 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Rutas que pasan por el sitio que se ha mantenido pulsado en el mapa, empiecen donde empiecen. */
+    fun buscaPaso(lat: Double, lon: Double) {
+        trabajo?.cancel()
+        trabajo = viewModelScope.launch {
+            Pasos.prepara(getApplication())
+            val ids = Pasos.por(lat, lon).ifEmpty { Pasos.por(lat, lon, 1200.0) }
+            lanza(SearchQuery(ids = ids.ifEmpty { setOf("00000000-0000-0000-0000-000000000000") }, paso = lat to lon), 150)
+        }
+    }
+    fun quitaPaso() = busca(SearchQuery())
+
     fun quitaCerca() = busca(query.copy(near = null, nearMe = false, sort = if (query.sort == Sort.NEAREST) Sort.POPULAR else query.sort))
 
     /** Mientras se escribe: espera a que pares un momento antes de buscar. */
@@ -90,7 +102,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Al buscar por nombre se busca en toda España, no solo cerca de ti. */
     private fun conTexto(t: String): SearchQuery {
-        val q = query.copy(text = t.trim(), bbox = null)
+        val q = query.copy(text = t.trim(), bbox = null, ids = null, paso = null)
         return if (t.isNotBlank() && q.nearMe) q.copy(near = null, nearMe = false, sort = Sort.POPULAR) else q
     }
 
@@ -100,6 +112,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun buscaEnMapa(caja: DoubleArray) {
+        if (query.paso != null) return // se están viendo las de un sitio: mover el mapa no las cambia
         trabajo?.cancel()
         trabajo = viewModelScope.launch { delay(500); lanza(query.copy(bbox = caja, near = null, nearMe = false, sort = if (query.sort == Sort.NEAREST) Sort.POPULAR else query.sort), 200) }
     }
@@ -111,7 +124,7 @@ class ExploreViewModel(app: Application) : AndroidViewModel(app) {
             val p = Social.pagina(q, 0, cuantas)
             rutas = p.rutas; quedan = p.quedan; guardadas = false
             personas = if (q.text.length >= 3) runCatching { Social.searchPeople(q.text) }.getOrDefault(emptyList()) else emptyList()
-            if (q.text.isEmpty() && q.bbox == null && p.rutas.isNotEmpty()) escribeCopia(p.rutas)
+            if (q.text.isEmpty() && q.bbox == null && q.ids == null && p.rutas.isNotEmpty()) escribeCopia(p.rutas)
             cargando = false
         } catch (e: CancellationException) {
             throw e

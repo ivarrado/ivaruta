@@ -49,6 +49,7 @@ import com.iparsan.maprog.recording.FollowTarget
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.remote.Comment
 import com.iparsan.maprog.remote.DiaMeteo
+import com.iparsan.maprog.remote.Estado
 import com.iparsan.maprog.remote.Meteo
 import com.iparsan.maprog.remote.Prevision
 import com.iparsan.maprog.remote.Social
@@ -73,6 +74,7 @@ fun enlaceRuta(remoteId: String) = "https://ivaruta.app/ruta/?id=$remoteId"
 @Composable
 fun TrailDetailScreen(
     localId: Long?, remoteId: String?, onBack: () -> Unit, onFollow: () -> Unit, onOpenUser: (String) -> Unit, onOpenLocal: (Long) -> Unit,
+    onTresD: () -> Unit = {}, onListas: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
@@ -93,6 +95,8 @@ fun TrailDetailScreen(
     var mapaGrande by remember { mutableStateOf(false) }
     var denuncia by remember { mutableStateOf<Pair<String, String>?>(null) }
     var foto by remember { mutableStateOf<String?>(null) }
+    var herramienta by remember { mutableStateOf<Herramienta?>(null) }
+    var miNota by remember { mutableStateOf<Int?>(null) }
 
     fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
 
@@ -111,6 +115,7 @@ fun TrailDetailScreen(
             trail = t; aplausos = t.claps
             t.remoteId?.let { rid ->
                 runCatching { comentarios = Social.comments(rid); aplaudida = Social.hasClapped(rid) }
+                runCatching { miNota = Social.miNota(rid) }
             }
             t.points.firstOrNull()?.let { prevision = Meteo.prevision(it.lat, it.lon) }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { error = Social.explica(e) }
@@ -129,6 +134,12 @@ fun TrailDetailScreen(
     val nombre = remember(t.name, t.ref) { Nombres.de(t.name, t.ref) }
     val perfil = remember(t.points) { DatosPerfil(t.points) }
     val guardada = guardadaId != null
+    val sitios by produceState(emptyList<EnRuta>(), t.points) {
+        Sitios.prepara(ctx)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Sitios.enRuta(t.points, "FMRTVCAWOU", 130.0).filter { it.sitio.nombre.isNotEmpty() || it.sitio.tipo in "FMRT" }.filter { e -> t.waypoints.none { w -> TrackMath.distance(w.lat, w.lon, e.sitio.lat, e.sitio.lon) < 40 } }.sinRepetir() }
+    }
+    val parciales = remember(t.points) { if (t.localId != null && !t.saved) Parciales.de(t.points) else emptyList() }
+    val hechas by repo.hechas.todas().collectAsState(initial = emptyList())
     suspend fun guarda(): Long = guardadaId ?: repo.saveRemote(t).also { guardadaId = it }
 
     fun compartirEnlace() {
@@ -166,6 +177,13 @@ fun TrailDetailScreen(
                     PerfilElevacion(perfil, Modifier.padding(horizontal = 16.dp).padding(top = 18.dp))
                 }
                 item { MasDatos(t) }
+                if (t.official != null && t.remoteId != null) item {
+                    val si = hechas.any { it.remoteId == t.remoteId }
+                    FilledTonalButton({ scope.launch { if (si) repo.hechas.quita(t.remoteId) else repo.hechas.pon(com.iparsan.maprog.data.HechaEntity(t.remoteId, t.name, t.ref, System.currentTimeMillis())) } }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).height(48.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(if (si) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null, Modifier.size(20.dp)); Text(if (si) "Hecha" else "Marcar como hecha", Modifier.padding(start = 8.dp))
+                    }
+                }
+                item { CuadriculaHerramientas(conEditar = t.localId != null && (mia || t.planned)) { h -> when (h) { Herramienta.TRESD -> onTresD(); else -> herramienta = h } } }
                 if (t.description.isNotBlank()) item {
                     Seccion("Descripción")
                     // Los datos oficiales traen «11.69 km»: en español los decimales van con coma
@@ -178,6 +196,7 @@ fun TrailDetailScreen(
                         }
                     }
                 }
+                if (parciales.size > 1) item { TablaParciales(parciales) }
                 val fotos = t.waypoints.mapNotNull { w -> w.photo?.let { it to w.name } }
                 if (fotos.isNotEmpty()) item {
                     Seccion("Fotos")
@@ -189,7 +208,14 @@ fun TrailDetailScreen(
                     item { Seccion("Puntos de interés") }
                     items(t.waypoints) { w -> FilaPunto(w) }
                 }
+                if (sitios.isNotEmpty()) item { EnElCamino(sitios) }
                 if (t.remoteId != null && Social.enabled) {
+                    item {
+                        Valorar(t, miNota) { n ->
+                            if (Social.currentUserId() == null) toast("Inicia sesión en Perfil para valorarla")
+                            else scope.launch { val antes = miNota; miNota = n; try { Social.valora(t.remoteId, n); Social.trail(t.remoteId)?.let { r -> trail = trail?.copy(rating = r.rating, ratings = r.ratingsCount) } } catch (e: Exception) { miNota = antes; toast(Social.explica(e)) } }
+                        }
+                    }
                     item { Seccion(if (comentarios.isEmpty()) "Comentarios" else "Comentarios (${comentarios.size})") }
                     if (comentarios.isEmpty()) item { Text("Nadie ha comentado todavía. Si la has hecho hace poco, cuenta cómo está el camino.", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     items(comentarios, key = { it.id ?: it.hashCode() }) { c ->
@@ -197,9 +223,9 @@ fun TrailDetailScreen(
                             scope.launch { try { Social.deleteComment(c.id!!); comentarios = comentarios - c } catch (e: Exception) { toast(Social.explica(e)) } }
                         }, onDenunciar = { denuncia = "comment" to c.id!! })
                     }
-                    item { EscribirComentario { txt, hecho ->
+                    item { EscribirComentario { txt, estado, hecho ->
                         scope.launch {
-                            try { Social.addComment(t.remoteId, txt); comentarios = Social.comments(t.remoteId); hecho() } catch (e: Exception) { toast(Social.explica(e)) }
+                            try { Social.addComment(t.remoteId, txt, estado); comentarios = Social.comments(t.remoteId); hecho() } catch (e: Exception) { toast(Social.explica(e)) }
                         }
                     } }
                 }
@@ -274,6 +300,10 @@ fun TrailDetailScreen(
         }
     }
 
+    herramienta?.let { h ->
+        if (h == Herramienta.EDITAR) EditorRecorrido(t, { herramienta = null }) { herramienta = null; intento++ }
+        else UsaHerramienta(h, t, sitios, onAbrirLista = { herramienta = null; onListas() }) { herramienta = null }
+    }
     if (mapaGrande) MapaCompleto(t, nombre.titulo, perfil) { mapaGrande = false }
     foto?.let { url ->
         Dialog({ foto = null }, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -415,8 +445,7 @@ private fun Condiciones(t: TrailFull, prevision: Prevision?) {
 @Composable
 private fun DiaTiempo(d: DiaMeteo, i: Int, modifier: Modifier) {
     val fecha = remember(d.fecha) { runCatching { LocalDate.parse(d.fecha) }.getOrNull() }
-    val c = d.cielo.substringBefore('_')
-    val ic = when { "thunder" in c -> Icons.Filled.Thunderstorm; "snow" in c -> Icons.Filled.AcUnit; "sleet" in c || "rain" in c -> Icons.Filled.WaterDrop; c == "fog" -> Icons.Filled.Dehaze; c == "clearsky" || c == "fair" -> Icons.Filled.WbSunny; c == "partlycloudy" -> Icons.Filled.WbCloudy; else -> Icons.Filled.Cloud }
+    val ic = iconoCielo(d.cielo)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(if (fecha == LocalDate.now()) "Hoy" else if (fecha == LocalDate.now().plusDays(1)) "Mañana" else fecha?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale("es", "ES"))?.replaceFirstChar { it.uppercase() } ?: "", style = MaterialTheme.typography.labelMedium)
         Icon(ic, Meteo.texto(d.cielo), Modifier.padding(vertical = 5.dp).size(25.dp), tint = if (ic == Icons.Filled.WbSunny) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)
@@ -486,6 +515,7 @@ private fun FilaPunto(w: Wpt) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilaComentario(c: Comment, onOpenUser: (String) -> Unit, onBorrar: () -> Unit, onDenunciar: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
@@ -493,7 +523,11 @@ private fun FilaComentario(c: Comment, onOpenUser: (String) -> Unit, onBorrar: (
         Box(Modifier.clickable { onOpenUser(c.userId) }) { Avatar(c.username, 36) }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(c.username ?: "Usuario", style = MaterialTheme.typography.titleSmall)
-            Text(c.text, style = MaterialTheme.typography.bodyLarge)
+            val est = c.conditions.mapNotNull { Estado.de(it) }
+            if (est.isNotEmpty()) FlowRow(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                est.forEach { e -> Text(e.label, Modifier.clip(RoundedCornerShape(7.dp)).background(if (e.malo) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, color = if (e.malo) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer) }
+            }
+            if (c.text.isNotBlank()) Text(c.text, style = MaterialTheme.typography.bodyLarge)
             c.createdAt?.let { f -> runCatching { java.time.OffsetDateTime.parse(f).toInstant().toEpochMilli() }.getOrNull()?.let { Text(Fmt.date(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
         if (c.id != null) Box {
@@ -505,12 +539,33 @@ private fun FilaComentario(c: Comment, onOpenUser: (String) -> Unit, onBorrar: (
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EscribirComentario(onEnviar: (String, () -> Unit) -> Unit) {
+private fun EscribirComentario(onEnviar: (String, Set<Estado>, () -> Unit) -> Unit) {
     var txt by remember { mutableStateOf("") }
+    var estado by remember { mutableStateOf(emptySet<Estado>()) }
     if (Social.currentUserId() == null) { Text("Inicia sesión en Perfil para comentar.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); return }
-    OutlinedTextField(txt, { txt = it.take(1000) }, Modifier.fillMaxWidth().padding(16.dp), placeholder = { Text("¿Cómo está el camino?") }, shape = RoundedCornerShape(16.dp),
-        trailingIcon = { IconButton({ onEnviar(txt.trim()) { txt = "" } }, enabled = txt.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Publicar comentario") } })
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text("¿Cómo está el camino?", style = MaterialTheme.typography.titleSmall)
+        FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Estado.entries.forEach { e -> FilterChip(e in estado, { estado = if (e in estado) estado - e else if (e == Estado.BIEN) setOf(e) else estado - Estado.BIEN + e }, { Text(e.label) }) }
+        }
+        OutlinedTextField(txt, { txt = it.take(1000) }, Modifier.fillMaxWidth().padding(top = 6.dp), placeholder = { Text("Cuenta algo que le sirva al siguiente") }, shape = RoundedCornerShape(16.dp),
+            trailingIcon = { IconButton({ onEnviar(txt.trim().ifEmpty { estado.joinToString(", ") { it.label } }, estado) { txt = ""; estado = emptySet() } }, enabled = txt.isNotBlank() || estado.isNotEmpty()) { Icon(Icons.AutoMirrored.Filled.Send, "Publicar comentario") } })
+    }
+}
+
+/** Nota media y la tuya, de una a cinco estrellas. */
+@Composable
+private fun Valorar(t: TrailFull, mia: Int?, onNota: (Int) -> Unit) {
+    Seccion("Valoración")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            if (t.rating != null && t.ratings > 0) { Text(String.format(Locale("es", "ES"), "%.1f", t.rating), style = cifra(34)); Text(if (t.ratings == 1) "1 valoración" else "${t.ratings} valoraciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else Text("Sin valoraciones todavía", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        (1..5).forEach { n -> IconButton({ onNota(n) }, Modifier.size(42.dp)) { Icon(if (n <= (mia ?: 0)) Icons.Filled.Star else Icons.Filled.StarBorder, "$n de 5", Modifier.size(28.dp), tint = if (n <= (mia ?: 0)) Color(0xFFE0A100) else MaterialTheme.colorScheme.onSurfaceVariant) } }
+    }
 }
 
 /** Mapa a pantalla completa con el perfil debajo: al pasar el dedo por el perfil, el punto se ve en el mapa. */

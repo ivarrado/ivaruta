@@ -21,10 +21,13 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
 class MigracionTest {
-    @Test fun `la base de datos de la version 1 se actualiza sin perder nada`() = runBlocking {
+    @Test fun `la base de datos de la version 1 se actualiza sin perder nada`() = desde(1)
+    @Test fun `y la de la version 2 tambien`() = desde(2)
+
+    private fun desde(version: Int) = runBlocking<Unit> {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val esquema = Json.parseToJsonElement(File("schemas/com.iparsan.maprog.data.AppDatabase/1.json").readText()).jsonObject["database"]!!.jsonObject
-        val f = ctx.getDatabasePath("prueba.db").also { it.parentFile!!.mkdirs() }
+        val esquema = Json.parseToJsonElement(File("schemas/com.iparsan.maprog.data.AppDatabase/$version.json").readText()).jsonObject["database"]!!.jsonObject
+        val f = ctx.getDatabasePath("prueba$version.db").also { it.parentFile!!.mkdirs() }
         android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { db ->
             for (e in esquema["entities"]!!.jsonArray.map { it.jsonObject }) {
                 val tabla = e["tableName"]!!.jsonPrimitive.content
@@ -44,13 +47,14 @@ class MigracionTest {
             }
             db.execSQL("INSERT INTO trails ($nombres) VALUES ($valores)")
             for (i in 0 until 500) db.execSQL("INSERT INTO points (trailId, seq, lat, lon, ele, time) VALUES (7, $i, ${37.1 + i * 1e-4}, -3.4, ${1200 + i}, ${1000L * i})")
-            db.version = 1
+            db.version = version
         }
-        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "prueba.db").addMigrations(AppDatabase.DE_1_A_2).build()
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "prueba$version.db").addMigrations(AppDatabase.DE_1_A_2, AppDatabase.DE_2_A_3).build()
         val t = db.trails().allTrails().first().single()
-        assertEquals("Vereda de la Estrella", t.name); assertEquals(18400.5, t.distanceM, 0.01); assertNull(t.coverUrl); assertEquals("", t.trazo)
+        assertEquals("Vereda de la Estrella", t.name); assertEquals(18400.5, t.distanceM, 0.01); assertNull(t.coverUrl); assertFalse(t.planned); if (version == 1) assertEquals("", t.trazo)
         assertEquals(500, db.trails().points(7).size)
-        assertEquals(1, db.trails().sinTrazo().size)
+        if (version == 1) assertEquals(1, db.trails().sinTrazo().size)
+        db.hechas().pon(com.iparsan.maprog.data.HechaEntity("a", "GR 7", "GR 7", 1)); assertEquals(1, db.hechas().todas().first().size)
         db.close()
     }
 

@@ -1,5 +1,6 @@
 package com.iparsan.maprog.ui.record
 
+import androidx.core.content.ContextCompat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -105,7 +106,11 @@ fun NuevoPunto(onCerrar: () -> Unit, onGuardar: (Wpt) -> Unit) {
     // La cámara puede hacer que Android cierre la app: la ruta de la foto tiene que sobrevivir
     var foto by rememberSaveable { mutableStateOf<String?>(null) }
     var pendiente by rememberSaveable { mutableStateOf<String?>(null) }
+    val ctx = LocalContext.current
     val camara = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) foto = pendiente }
+    fun haz() { val (f, uri) = repo.newPhotoFile(); pendiente = f.path; runCatching { camara.launch(uri) }.onFailure { Toast.makeText(ctx, "No hay ninguna app de cámara", Toast.LENGTH_SHORT).show() } }
+    // Como la app usa la cámara en «Cimas», Android exige tener el permiso también para abrir la app de cámara
+    val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si -> if (si) haz() else Toast.makeText(ctx, "Sin permiso de cámara no se pueden hacer fotos. Puedes darlo en los ajustes del móvil.", Toast.LENGTH_LONG).show() }
 
     ModalBottomSheet(onDismissRequest = onCerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
@@ -118,7 +123,7 @@ fun NuevoPunto(onCerrar: () -> Unit, onGuardar: (Wpt) -> Unit) {
             OutlinedTextField(desc, { desc = it.take(500) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Nota") })
             Spacer(Modifier.height(12.dp))
             foto?.let { AsyncImage(File(it), "Foto del punto", Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop); Spacer(Modifier.height(10.dp)) }
-            OutlinedButton(onClick = { val (f, uri) = repo.newPhotoFile(); pendiente = f.path; runCatching { camara.launch(uri) } }, Modifier.fillMaxWidth().height(48.dp)) {
+            OutlinedButton(onClick = { if (ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) haz() else permiso.launch(android.Manifest.permission.CAMERA) }, Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Filled.PhotoCamera, null, Modifier.size(20.dp)); Text(if (foto == null) "Hacer una foto" else "Repetir la foto", Modifier.padding(start = 8.dp))
             }
             BotonPrincipal(onClick = { onGuardar(Wpt(0.0, 0.0, 0.0, nombre.ifBlank { WaypointTypes.label(tipo) }, tipo, desc, foto?.let { Uri.fromFile(File(it)).toString() })) },
