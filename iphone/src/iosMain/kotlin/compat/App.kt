@@ -57,6 +57,9 @@ object App {
     fun pantalla(barra: (Boolean) -> Unit): UIViewController { cambiaBarra = barra; barra(clara); return ComposeUIViewController { CompositionLocalProvider(LocalActivity provides actividad) { actividad.contenido() } } }
     internal fun barraClara(si: Boolean) { clara = si; cambiaBarra?.invoke(si) }
 
+    /** Para seguir en el registro del simulador lo que hacen las pruebas */
+    internal fun apunta(t: String) { if (enPruebas) platform.Foundation.NSLog("IVA %s".replace("%s", t)) }
+
     fun alFrente() = actividad.onStart()
     fun abre(i: Intent) = enPantalla { actividad.onNewIntent(i) }
     /** Un archivo que manda otra app o un enlace «ivaruta://ruta?id=…» */
