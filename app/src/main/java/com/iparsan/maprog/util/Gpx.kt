@@ -3,9 +3,7 @@ package com.iparsan.maprog.util
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
-import java.text.SimpleDateFormat
 import java.util.Locale
-import java.util.TimeZone
 
 /** Lectura y escritura de archivos GPX 1.1 (el formato estándar de las apps de rutas y los GPS). */
 object Gpx {
@@ -17,7 +15,7 @@ object Gpx {
     fun write(name: String, description: String, activity: String, points: List<TrackPt>, waypoints: List<Wpt>): String {
         val sb = StringBuilder()
         sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
-        sb.append("""<gpx version="1.1" creator="Maprog" xmlns="http://www.topografix.com/GPX/1/1">""").append('\n')
+        sb.append("""<gpx version="1.1" creator="Ivaruta - https://ivaruta.app" xmlns="http://www.topografix.com/GPX/1/1">""").append('\n')
         sb.append("  <metadata><name>").append(esc(name)).append("</name>")
         if (description.isNotBlank()) sb.append("<desc>").append(esc(description)).append("</desc>")
         sb.append("</metadata>\n")
@@ -37,17 +35,13 @@ object Gpx {
         return sb.toString()
     }
 
-    private val isoFormats = listOf("yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ssXXX")
-
     private fun parseTime(s: String): Long {
-        for (f in isoFormats) {
-            try {
-                val df = SimpleDateFormat(f, Locale.US)
-                df.timeZone = TimeZone.getTimeZone("UTC")
-                return df.parse(s.trim())?.time ?: continue
-            } catch (_: Exception) { }
-        }
-        return 0L
+        val t = s.trim()
+        // Casi todos los GPX traen «2026-12-21T10:15:30Z»; algunos, con décimas, con zona horaria o sin ella
+        return runCatching { java.time.Instant.parse(t).toEpochMilli() }
+            .recoverCatching { java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli() }
+            .recoverCatching { java.time.LocalDateTime.parse(t.replace(' ', 'T')).toInstant(java.time.ZoneOffset.UTC).toEpochMilli() }
+            .getOrDefault(0L)
     }
 
     /** Lee tracks (trkpt), rutas (rtept) y waypoints (wpt) de un GPX. */
@@ -63,7 +57,8 @@ object Gpx {
 
         var curTag: String? = null
         var inPoint: String? = null
-        var lat = 0.0; var lon = 0.0; var ele = 0.0; var time = 0L
+        var lat = 0.0; var lon = 0.0; var ele = 0.0; var conEle = false; var time = 0L
+        var primeraEle = -1 // índice del primer punto con altura
         var pName = ""; var pDesc = ""; var pType = "generic"
         val stack = ArrayDeque<String>()
 
@@ -78,7 +73,7 @@ object Gpx {
                         inPoint = tag
                         lat = parser.getAttributeValue(null, "lat")?.toDoubleOrNull() ?: 0.0
                         lon = parser.getAttributeValue(null, "lon")?.toDoubleOrNull() ?: 0.0
-                        ele = 0.0; time = 0L; pName = ""; pDesc = ""; pType = "generic"
+                        ele = 0.0; conEle = false; time = 0L; pName = ""; pDesc = ""; pType = "generic"
                     }
                 }
                 XmlPullParser.TEXT -> {
@@ -86,7 +81,7 @@ object Gpx {
                     if (text.isNotBlank()) {
                         val parent = stack.getOrNull(stack.size - 2)
                         when {
-                            inPoint != null && curTag == "ele" -> ele = text.trim().toDoubleOrNull() ?: 0.0
+                            inPoint != null && curTag == "ele" -> text.trim().toDoubleOrNull()?.takeIf { it.isFinite() }?.let { ele = it; conEle = true }
                             inPoint != null && curTag == "time" -> time = parseTime(text)
                             inPoint == "wpt" && curTag == "name" -> pName = text.trim()
                             inPoint == "wpt" && curTag == "desc" -> pDesc = text.trim()
@@ -103,7 +98,9 @@ object Gpx {
                             val known = WaypointTypes.all.any { it.first == pType }
                             wpts.add(Wpt(lat, lon, ele, pName.ifBlank { "Punto" }, if (known) pType else "generic", pDesc))
                         } else {
-                            points.add(TrackPt(lat, lon, ele, time))
+                            // Un punto sin altura hereda la anterior: con un 0 saldría un desnivel de miles de metros
+                            if (conEle && primeraEle < 0) primeraEle = points.size
+                            points.add(TrackPt(lat, lon, if (conEle) ele else points.lastOrNull()?.ele ?: 0.0, time))
                         }
                         inPoint = null
                     }
@@ -113,6 +110,7 @@ object Gpx {
             }
             event = parser.next()
         }
+        if (primeraEle > 0) for (i in 0 until primeraEle) points[i] = points[i].copy(ele = points[primeraEle].ele)
         return Parsed(name, desc, points, wpts)
     }
 }

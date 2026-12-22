@@ -1,31 +1,56 @@
 package com.iparsan.maprog.ui
 
-import kotlinx.coroutines.flow.first
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Terrain
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.outlined.Terrain
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -36,23 +61,38 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.iparsan.maprog.MaprogApp
+import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.recording.RecStatus
 import com.iparsan.maprog.recording.Recorder
+import com.iparsan.maprog.recording.RecordingService
+import com.iparsan.maprog.ui.cimas.CimasScreen
 import com.iparsan.maprog.ui.explore.ExploreScreen
+import com.iparsan.maprog.ui.importar.EnlacesRuta
+import com.iparsan.maprog.ui.importar.ImportarWebScreen
+import com.iparsan.maprog.ui.plan.PlanScreen
+import com.iparsan.maprog.ui.profile.AjustesScreen
 import com.iparsan.maprog.ui.profile.ListScreen
 import com.iparsan.maprog.ui.profile.ProfileScreen
 import com.iparsan.maprog.ui.profile.UserScreen
 import com.iparsan.maprog.ui.record.RecordScreen
-import com.iparsan.maprog.ui.theme.MaprogTheme
+import com.iparsan.maprog.ui.theme.Granada
+import com.iparsan.maprog.ui.theme.IvarutaTheme
+import com.iparsan.maprog.ui.theme.esOscuro
 import com.iparsan.maprog.ui.trail.TrailDetailScreen
-import com.iparsan.maprog.ui.importar.EnlacesRuta
-import com.iparsan.maprog.ui.importar.ImportarWebScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 object Routes {
     const val EXPLORE = "explore"
     const val RECORD = "record"
     const val PROFILE = "profile"
+    const val CIMAS = "cimas"
+    const val PLAN = "plan"
+    /** Cimas desde un punto concreto */
+    fun cimas(lat: Double, lon: Double) = "cimas/${lat.toFloat()}/${lon.toFloat()}"
+    /** Planificador, con un destino ya puesto si se indica */
+    fun plan(lat: Double, lon: Double) = "planificar/${lat.toFloat()}/${lon.toFloat()}"
+    const val AJUSTES = "ajustes"
     fun localTrail(id: Long) = "trail/local/$id"
     fun remoteTrail(id: String) = "trail/remote/$id"
     fun user(id: String) = "user/$id"
@@ -61,179 +101,177 @@ object Routes {
     fun importar(url: String?) = if (url == null) "importar" else "importar?url=${Uri.encode(url)}"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
-
-private val tabs = listOf(
-    Tab(Routes.EXPLORE, "Explora", Icons.Filled.TravelExplore),
-    Tab(Routes.RECORD, "Grabar ruta", Icons.Filled.FiberManualRecord),
-    Tab(Routes.PROFILE, "Perfil", Icons.Filled.Person),
-)
-
 class MainActivity : ComponentActivity() {
 
-    private val openTrail = mutableStateOf<Long?>(null)
-    private val openImportar = mutableStateOf<String?>(null)
+    /** Pantalla que hay que abrir al llegar desde fuera (un GPX, un enlace, la notificación…) */
+    private val destino = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        handleGpxIntent(intent)
-        handleShareIntent(intent)
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        if (savedInstanceState == null) atiende(intent)
         setContent {
-            MaprogTheme {
-                MaprogRoot(
-                    openTrail = openTrail.value, onOpened = { openTrail.value = null },
-                    openImportar = openImportar.value, onImportarOpened = { openImportar.value = null },
-                )
+            val ajustes by Ajustes.estado.collectAsStateWithLifecycle()
+            val oscuro = esOscuro()
+            IvarutaTheme(oscuro) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    if (!ajustes.bienvenidaVista && destino.value == null) Bienvenida {} else MaprogRoot(destino.value, oscuro) { destino.value = null }
+                }
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleGpxIntent(intent)
-        handleShareIntent(intent)
+        setIntent(intent)
+        atiende(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Quedó una grabación en marcha pero Android paró el servicio: se vuelve a encender el GPS
+        val s = Recorder.state.value
+        if (s.status == RecStatus.RECORDING && !RecordingService.activo) {
+            runCatching { RecordingService.start(this) }
+            destino.value = Routes.RECORD
+        } else if (s.recuperada) destino.value = Routes.RECORD
+    }
+
+    private fun atiende(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_GRABAR -> destino.value = Routes.RECORD
+            // Solo en las compilaciones de depuración: abrir una pantalla directamente, para las pruebas
+            "prueba.RUTA" -> if (com.iparsan.maprog.BuildConfig.DEBUG) destino.value = intent.getStringExtra("ruta")
+            Intent.ACTION_SEND -> compartido(intent)
+            Intent.ACTION_VIEW -> {
+                val uri = intent.data ?: return
+                if (uri.scheme == "https") rutaDelEnlace(uri)?.let { destino.value = Routes.remoteTrail(it) } else importa(uri)
+            }
+        }
     }
 
     /** «Compartir» desde otra app: un GPX se importa; un enlace de ruta abre la pantalla de importación. */
-    private fun handleShareIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        // Un archivo GPX compartido: se importa directamente
-        @Suppress("DEPRECATION")
-        val stream = (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            else intent.getParcelableExtra(Intent.EXTRA_STREAM)) as Uri?
-        if (stream != null) { importGpxUri(stream); return }
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-        val link = EnlacesRuta.extract(text)
-        if (link != null) openImportar.value = link
-        else Toast.makeText(this, "Para importar, comparte el enlace de una ruta o un archivo GPX", Toast.LENGTH_LONG).show()
+    private fun compartido(intent: Intent) {
+        val stream = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        if (stream != null) { importa(stream); return }
+        val link = EnlacesRuta.extract(intent.getStringExtra(Intent.EXTRA_TEXT))
+        when {
+            link == null -> Toast.makeText(this, "Para importar, comparte el enlace de una ruta o un archivo GPX", Toast.LENGTH_LONG).show()
+            rutaDelEnlace(Uri.parse(link)) != null -> destino.value = Routes.remoteTrail(rutaDelEnlace(Uri.parse(link))!!)
+            else -> destino.value = Routes.importar(link)
+        }
     }
 
-    /** Si abres un .gpx con Maprog desde otra app, se importa y se abre su ficha. */
-    private fun handleGpxIntent(intent: Intent?) {
-        val uri: Uri = intent?.data ?: return
-        if (intent.action != Intent.ACTION_VIEW) return
-        importGpxUri(uri)
-    }
-
-    private fun importGpxUri(uri: Uri) {
+    private fun importa(uri: Uri) {
         lifecycleScope.launch {
-            try {
-                val id = (application as MaprogApp).repo.importGpx(uri)
-                openTrail.value = id
-                Toast.makeText(this@MainActivity, "Ruta importada", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "No se pudo importar: ${e.message}", Toast.LENGTH_LONG).show()
+            try { destino.value = Routes.localTrail((application as MaprogApp).repo.importGpx(uri)); Toast.makeText(this@MainActivity, "Ruta importada", Toast.LENGTH_SHORT).show() }
+            catch (e: Exception) { Toast.makeText(this@MainActivity, "No se ha podido importar: ${e.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    companion object {
+        const val ACTION_GRABAR = "app.ivaruta.GRABAR"
+        private val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
+        /** Identificador de la ruta en un enlace de ivaruta.app («https://ivaruta.app/ruta/?id=…»). */
+        fun rutaDelEnlace(uri: Uri): String? =
+            if (uri.host != "ivaruta.app") null else runCatching { uri.getQueryParameter("id") }.getOrNull()?.takeIf { uuid.matches(it) }
+    }
+}
+
+@Composable
+private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val rec by Recorder.state.collectAsStateWithLifecycle()
+
+    // Iconos de la barra de estado: blancos sobre el verde de la marca y las fotos; oscuros en las pantallas claras
+    val actividad = androidx.activity.compose.LocalActivity.current
+    LaunchedEffect(route, oscuro) {
+        val claras = route in setOf(Routes.AJUSTES, "user/{id}", "list/{id}", Routes.IMPORTAR)
+        actividad?.window?.let { w -> WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = claras && !oscuro }
+    }
+    LaunchedEffect(destino) {
+        if (destino != null) {
+            // Si la app se acaba de abrir, se espera a que la navegación esté lista
+            snapshotFlow { nav.currentBackStackEntry }.first { it != null }
+            runCatching { if (destino == Routes.RECORD) nav.goTab(destino) else nav.navigate(destino) }
+            onAbierto()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            NavHost(nav, startDestination = Routes.EXPLORE) {
+                composable(Routes.EXPLORE) { ExploreScreen({ nav.navigate(Routes.remoteTrail(it)) }, { nav.navigate(Routes.localTrail(it)) }, { nav.navigate(Routes.user(it)) }) }
+                composable(Routes.RECORD) { RecordScreen(onSaved = { id -> nav.navigate(Routes.localTrail(id)) }) }
+                composable(Routes.PLAN) { PlanScreen { id -> nav.navigate(Routes.localTrail(id)) } }
+                composable("planificar/{lat}/{lon}", listOf(navArgument("lat") { type = NavType.FloatType }, navArgument("lon") { type = NavType.FloatType })) { e ->
+                    PlanScreen(e.arguments!!.getFloat("lat").toDouble() to e.arguments!!.getFloat("lon").toDouble()) { id -> nav.navigate(Routes.localTrail(id)) }
+                }
+                composable(Routes.CIMAS) { CimasScreen(onPlanificar = { a, b -> nav.navigate(Routes.plan(a, b)) }) }
+                composable("cimas/{lat}/{lon}", listOf(navArgument("lat") { type = NavType.FloatType }, navArgument("lon") { type = NavType.FloatType })) { e ->
+                    CimasScreen(e.arguments!!.getFloat("lat").toDouble(), e.arguments!!.getFloat("lon").toDouble(), { a, b -> nav.navigate(Routes.plan(a, b)) }, { nav.popBackStack() })
+                }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        onOpenLocal = { nav.navigate(Routes.localTrail(it)) }, onOpenUser = { nav.navigate(Routes.user(it)) }, onOpenList = { nav.navigate(Routes.list(it)) },
+                        onImportarWeb = { nav.navigate(Routes.importar(null)) }, onAjustes = { nav.navigate(Routes.AJUSTES) },
+                        onExplorar = { nav.goTab(Routes.EXPLORE) }, onGrabar = { nav.goTab(Routes.RECORD) },
+                    )
+                }
+                composable(Routes.AJUSTES) { AjustesScreen { nav.popBackStack() } }
+                composable(Routes.IMPORTAR, listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
+                    ImportarWebScreen(e.arguments?.getString("url"), { nav.popBackStack() }, { id -> nav.navigate(Routes.localTrail(id)) { popUpTo(Routes.IMPORTAR) { inclusive = true } } })
+                }
+                composable("trail/local/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->
+                    TrailDetailScreen(e.arguments?.getLong("id"), null, { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) })
+                }
+                composable("trail/remote/{id}") { e ->
+                    TrailDetailScreen(null, e.arguments?.getString("id"), { nav.popBackStack() }, { nav.goTab(Routes.RECORD) }, { nav.navigate(Routes.user(it)) }, { nav.navigate(Routes.localTrail(it)) })
+                }
+                composable("user/{id}") { e -> UserScreen(e.arguments?.getString("id") ?: "", { nav.popBackStack() }, { nav.navigate(Routes.remoteTrail(it)) }) }
+                composable("list/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e -> ListScreen(e.arguments?.getLong("id") ?: 0, { nav.popBackStack() }, { nav.navigate(Routes.localTrail(it)) }) }
             }
+        }
+        // Mientras grabas en primer plano no hay barra: más sitio para el mapa y ningún toque sin querer
+        if (route in setOf(Routes.EXPLORE, Routes.PROFILE, Routes.PLAN, Routes.CIMAS) || (route == Routes.RECORD && !rec.active) || route == null) BarraInferior(route, rec.active) { nav.goTab(it) }
+        else if (route == Routes.RECORD) Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding())
+    }
+}
+
+/** Cinco pestañas, con «Grabar» en el centro y en el color de la marca. */
+@Composable
+fun BarraInferior(route: String?, grabando: Boolean, onTab: (String) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(66.dp).padding(horizontal = 4.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+            Pestana("Explora", if (route == Routes.EXPLORE) Icons.Filled.Explore else Icons.Outlined.Explore, route == Routes.EXPLORE, Modifier.weight(1f)) { onTab(Routes.EXPLORE) }
+            Pestana("Planificar", if (route == Routes.PLAN) Icons.Filled.Route else Icons.Outlined.Route, route == Routes.PLAN, Modifier.weight(1f)) { onTab(Routes.PLAN) }
+            // En la propia pestaña de grabar, el botón importante es el de la pantalla: este baja el tono
+            val aqui = route == Routes.RECORD
+            val fondo = if (aqui) MaterialTheme.colorScheme.primaryContainer else Granada
+            val letra = if (aqui) MaterialTheme.colorScheme.onPrimaryContainer else Color.White
+            Column(
+                Modifier.weight(1.05f).padding(horizontal = 4.dp).clip(RoundedCornerShape(18.dp)).background(fondo).clickable(role = Role.Tab) { onTab(Routes.RECORD) }.padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Filled.FiberManualRecord, null, Modifier.size(24.dp), tint = letra)
+                Text(if (grabando) "Grabando" else "Grabar", Modifier.padding(top = 1.dp), style = MaterialTheme.typography.labelMedium, color = letra, maxLines = 1)
+            }
+            Pestana("Cimas", if (route == Routes.CIMAS) Icons.Filled.Terrain else Icons.Outlined.Terrain, route == Routes.CIMAS, Modifier.weight(1f)) { onTab(Routes.CIMAS) }
+            Pestana("Perfil", if (route == Routes.PROFILE) Icons.Filled.Person else Icons.Outlined.Person, route == Routes.PROFILE, Modifier.weight(1f)) { onTab(Routes.PROFILE) }
         }
     }
 }
 
 @Composable
-private fun MaprogRoot(openTrail: Long?, onOpened: () -> Unit, openImportar: String?, onImportarOpened: () -> Unit) {
-    val nav = rememberNavController()
-    val entry by nav.currentBackStackEntryAsState()
-    val route = entry?.destination?.route
-    val rec by Recorder.state.collectAsState()
-    val showBar = route in tabs.map { it.route }
-
-    LaunchedEffect(openTrail) {
-        if (openTrail != null) {
-            // Si la app se acaba de abrir con un GPX, se espera a que la navegación esté lista
-            androidx.compose.runtime.snapshotFlow { nav.currentBackStackEntry }.first { it != null }
-            runCatching { nav.navigate(Routes.localTrail(openTrail)) }
-            onOpened()
-        }
-    }
-    LaunchedEffect(openImportar) {
-        if (openImportar != null) {
-            // Si la app se acaba de abrir desde «Compartir», se espera a que la navegación esté lista
-            androidx.compose.runtime.snapshotFlow { nav.currentBackStackEntry }.first { it != null }
-            runCatching { nav.navigate(Routes.importar(openImportar)) }
-            onImportarOpened()
-        }
-    }
-
-    Scaffold(
-        bottomBar = {
-            if (showBar) NavigationBar {
-                tabs.forEach { t ->
-                    NavigationBarItem(
-                        selected = route == t.route,
-                        onClick = { nav.goTab(t.route) },
-                        icon = {
-                            val tint = if (t.route == Routes.RECORD && rec.status == RecStatus.RECORDING) com.iparsan.maprog.ui.theme.RecRed else androidx.compose.ui.graphics.Color.Unspecified
-                            Icon(t.icon, contentDescription = t.label, tint = tint)
-                        },
-                        label = { Text(t.label) },
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        NavHost(nav, startDestination = Routes.EXPLORE, modifier = Modifier.padding(padding)) {
-            composable(Routes.EXPLORE) {
-                ExploreScreen(
-                    onOpenRemote = { nav.navigate(Routes.remoteTrail(it)) },
-                    onOpenLocal = { nav.navigate(Routes.localTrail(it)) },
-                    onOpenUser = { nav.navigate(Routes.user(it)) },
-                )
-            }
-            composable(Routes.RECORD) {
-                RecordScreen(onSaved = { id -> nav.navigate(Routes.localTrail(id)) })
-            }
-            composable(Routes.PROFILE) {
-                ProfileScreen(
-                    onOpenLocal = { nav.navigate(Routes.localTrail(it)) },
-                    onOpenRemote = { nav.navigate(Routes.remoteTrail(it)) },
-                    onOpenUser = { nav.navigate(Routes.user(it)) },
-                    onOpenList = { nav.navigate(Routes.list(it)) },
-                    onImportarWeb = { nav.navigate(Routes.importar(null)) },
-                )
-            }
-            composable(
-                Routes.IMPORTAR,
-                listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null }),
-            ) { e ->
-                ImportarWebScreen(
-                    initialUrl = e.arguments?.getString("url"),
-                    onBack = { nav.popBackStack() },
-                    onImported = { id -> nav.navigate(Routes.localTrail(id)) { popUpTo(Routes.IMPORTAR) { inclusive = true } } },
-                )
-            }
-            composable("trail/local/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                TrailDetailScreen(
-                    localId = e.arguments?.getLong("id"), remoteId = null,
-                    onBack = { nav.popBackStack() },
-                    onFollow = { nav.goTab(Routes.RECORD) },
-                    onOpenUser = { nav.navigate(Routes.user(it)) },
-                    onOpenLocal = { nav.navigate(Routes.localTrail(it)) { popUpTo("trail/local/{id}") { inclusive = true } } },
-                )
-            }
-            composable("trail/remote/{id}") { e ->
-                TrailDetailScreen(
-                    localId = null, remoteId = e.arguments?.getString("id"),
-                    onBack = { nav.popBackStack() },
-                    onFollow = { nav.goTab(Routes.RECORD) },
-                    onOpenUser = { nav.navigate(Routes.user(it)) },
-                    onOpenLocal = { nav.navigate(Routes.localTrail(it)) },
-                )
-            }
-            composable("user/{id}") { e ->
-                UserScreen(
-                    userId = e.arguments?.getString("id") ?: "",
-                    onBack = { nav.popBackStack() },
-                    onOpenRemote = { nav.navigate(Routes.remoteTrail(it)) },
-                )
-            }
-            composable("list/{id}", listOf(navArgument("id") { type = NavType.LongType })) { e ->
-                ListScreen(
-                    listId = e.arguments?.getLong("id") ?: 0,
-                    onBack = { nav.popBackStack() },
-                    onOpenLocal = { nav.navigate(Routes.localTrail(it)) },
-                )
-            }
-        }
+private fun Pestana(texto: String, icono: ImageVector, activa: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = if (activa) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.clip(CircleShape).clickable(role = Role.Tab, onClick = onClick).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icono, null, Modifier.size(25.dp), tint = c)
+        Text(texto, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium, color = c)
     }
 }
 

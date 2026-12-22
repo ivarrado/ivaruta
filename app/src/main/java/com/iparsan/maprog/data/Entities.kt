@@ -1,5 +1,6 @@
 package com.iparsan.maprog.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -31,7 +32,24 @@ data class TrailEntity(
     val authorName: String? = null,
     /** pendiente de subir (se grabó sin cobertura) */
     val pendingUpload: Boolean = false,
+    // ---- Desde la versión 2 de la base de datos ----
+    val coverUrl: String? = null,
+    val coverAttribution: String? = null,
+    val coverPage: String? = null,
+    /** Matrícula del sendero homologado («PR-A 23») */
+    val ref: String? = null,
+    /** Pueblo y provincia, para enseñarlo bajo el nombre */
+    val place: String? = null,
+    /** Silueta de la ruta para dibujarla en las tarjetas (ver Trazo) */
+    @ColumnInfo(defaultValue = "") val trazo: String = "",
+    // ---- Desde la versión 3 ----
+    /** La has trazado tú en el planificador y todavía no la has andado */
+    @ColumnInfo(defaultValue = "0") val planned: Boolean = false,
 )
+
+/** Un sendero de la comunidad que ya has hecho: para llevar la cuenta de las etapas de un GR. */
+@Entity(tableName = "hechas")
+data class HechaEntity(@PrimaryKey val remoteId: String, val nombre: String, val ref: String?, val fecha: Long)
 
 @Entity(
     tableName = "points",

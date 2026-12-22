@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
@@ -29,7 +28,6 @@ import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.RoundCap
 import com.iparsan.maprog.BuildConfig
-import com.iparsan.maprog.ui.theme.PositionBlue
 import com.iparsan.maprog.util.TrackPt
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -60,19 +58,22 @@ internal fun GoogleMapView(
     pins: List<MapPin>,
     myLat: Double?,
     myLon: Double?,
+    yo: Marca?,
     fitTo: List<TrackPt>?,
     follow: Boolean,
     showCompass: Boolean,
+    interactivo: Boolean,
     initialCenter: GeoPoint,
     initialZoom: Double,
-    onMapMoved: ((BoundingBox) -> Unit)?,
+    onMapMoved: ((BoundingBox, Double) -> Unit)?,
+    onArrastre: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val holder = remember { GoogleHolder() }
     val mapView = remember { MapView(context).apply { onCreate(null) } }
 
-    holder.params = GoogleParams(mapType, lines, pins, myLat, myLon, fitTo, follow, showCompass, onMapMoved)
+    holder.params = GoogleParams(mapType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, onMapMoved, onArrastre)
 
     DisposableEffect(lifecycle) {
         // Al añadirse, el observador recibe ON_START/ON_RESUME si la pantalla ya está activa
@@ -102,10 +103,14 @@ internal fun GoogleMapView(
         factory = {
             mapView.getMapAsync { g ->
                 holder.map = g
-                // Sin los botones de zoom de Google: se usan los + y − de Maprog
+                // Sin los botones de zoom de Google: se usan los + y − de Ivaruta
+                if (!interactivo) g.uiSettings.setAllGesturesEnabled(false)
                 g.uiSettings.isZoomControlsEnabled = false
-                holder.zoomIn = { g.animateCamera(CameraUpdateFactory.zoomIn()) }
-                MapZoom.attach(holder.zoomIn!!) { g.animateCamera(CameraUpdateFactory.zoomOut()) }
+                if (interactivo) {
+                    holder.zoomIn = { g.animateCamera(CameraUpdateFactory.zoomIn()) }
+                    MapZoom.attach(holder.zoomIn!!) { g.animateCamera(CameraUpdateFactory.zoomOut()) }
+                }
+                g.setOnCameraMoveStartedListener { if (it == GoogleMap.OnCameraMoveStartedListener.REASON_GESTURE) holder.params?.onArrastre?.invoke() }
                 g.uiSettings.isMapToolbarEnabled = false
                 g.moveCamera(
                     CameraUpdateFactory.newLatLngZoom(
@@ -119,7 +124,7 @@ internal fun GoogleMapView(
                 g.setOnCameraIdleListener {
                     val cb = holder.params?.onMapMoved ?: return@setOnCameraIdleListener
                     val b = g.projection.visibleRegion.latLngBounds
-                    cb(BoundingBox(b.northeast.latitude, b.northeast.longitude, b.southwest.latitude, b.southwest.longitude))
+                    cb(BoundingBox(b.northeast.latitude, b.northeast.longitude, b.southwest.latitude, b.southwest.longitude), g.cameraPosition.zoom.toDouble())
                 }
                 holder.render(mapView)
             }
@@ -135,10 +140,12 @@ private data class GoogleParams(
     val pins: List<MapPin>,
     val myLat: Double?,
     val myLon: Double?,
+    val yo: Marca?,
     val fitTo: List<TrackPt>?,
     val follow: Boolean,
     val showCompass: Boolean,
-    val onMapMoved: ((BoundingBox) -> Unit)?,
+    val onMapMoved: ((BoundingBox, Double) -> Unit)?,
+    val onArrastre: (() -> Unit)?,
 )
 
 private class GoogleHolder {
@@ -147,10 +154,11 @@ private class GoogleHolder {
     var params: GoogleParams? = null
     var fittedTo: List<TrackPt>? = null
     val clicks = mutableMapOf<String, () -> Unit>()
-    private val icons = mutableMapOf<String, BitmapDescriptor>()
+    private var pintado: GoogleParams? = null
+    private var aqui: com.google.android.gms.maps.model.Marker? = null
+    private val icons = mutableMapOf<Marca, BitmapDescriptor>()
 
-    private fun icon(key: String, make: () -> Drawable): BitmapDescriptor =
-        icons.getOrPut(key) { BitmapDescriptorFactory.fromBitmap(make().toBitmap()) }
+    private fun icon(m: Marca): BitmapDescriptor = icons.getOrPut(m) { BitmapDescriptorFactory.fromBitmap(Marcadores.de(m).toBitmap()) }
 
     fun render(view: MapView) {
         val g = map ?: return
@@ -160,43 +168,31 @@ private class GoogleHolder {
         if (g.mapType != p.mapType) g.mapType = p.mapType
         g.uiSettings.isCompassEnabled = p.showCompass
 
-        g.clear()
-        clicks.clear()
-        p.lines.forEach { l ->
-            if (l.points.size >= 2) {
-                g.addPolyline(
-                    PolylineOptions()
-                        .addAll(l.points.map { LatLng(it.lat, it.lon) })
-                        .color(l.color)
-                        .width(l.width)
-                        .jointType(JointType.ROUND)
-                        .startCap(RoundCap())
-                        .endCap(RoundCap()),
+        val dens = ctx.resources.displayMetrics.density
+        // Las líneas y los marcadores solo se rehacen si cambian; tu posición se mueve sin tocar lo demás
+        fun huella(l: List<MapPin>?) = l?.map { listOf(it.lat, it.lon, it.marca, it.title) }
+        if (p.lines != pintado?.lines || huella(p.pins) != huella(pintado?.pins)) {
+            g.clear(); clicks.clear(); aqui = null
+            p.lines.filter { it.points.size >= 2 }.forEach { l ->
+                val pts = l.points.map { LatLng(it.lat, it.lon) }
+                for ((color, ancho) in listOf(android.graphics.Color.WHITE to l.width + 3f, l.color to l.width)) g.addPolyline(
+                    PolylineOptions().addAll(pts).color(color).width(ancho * dens).jointType(JointType.ROUND).startCap(RoundCap()).endCap(RoundCap())
+                        .pattern(if (l.discontinua) listOf(com.google.android.gms.maps.model.Dash(7 * dens), com.google.android.gms.maps.model.Gap(9 * dens)) else null),
                 )
             }
+            p.pins.forEach { pin ->
+                g.addMarker(
+                    MarkerOptions().position(LatLng(pin.lat, pin.lon)).title(pin.title)
+                        .anchor(0.5f, if (pin.marca is Marca.Gota) 1f else 0.5f).icon(icon(pin.marca)),
+                )?.let { mk -> pin.onClick?.let { clicks[mk.id] = it } }
+            }
         }
-        p.pins.forEach { pin ->
-            val m = g.addMarker(
-                MarkerOptions()
-                    .position(LatLng(pin.lat, pin.lon))
-                    .title(pin.title)
-                    .anchor(0.5f, 1f)
-                    .icon(icon("e:" + pin.emoji) { EmojiDrawable(ctx, pin.emoji) }),
-            )
-            val action = pin.onClick
-            if (m != null && action != null) clicks[m.id] = action
-        }
+        pintado = p
         val lat = p.myLat
         val lon = p.myLon
-        if (lat != null && lon != null) {
-            g.addMarker(
-                MarkerOptions()
-                    .position(LatLng(lat, lon))
-                    .title("Tú")
-                    .anchor(0.5f, 0.5f)
-                    .zIndex(10f)
-                    .icon(icon("yo") { DotDrawable(PositionBlue.toArgb()) }),
-            )
+        if (lat != null && lon != null && p.yo != null) {
+            val k = aqui ?: g.addMarker(MarkerOptions().position(LatLng(lat, lon)).title("Tú").anchor(0.5f, 0.5f).zIndex(10f).icon(icon(p.yo)))
+            k?.position = LatLng(lat, lon); k?.setIcon(icon(p.yo)); aqui = k
             if (p.follow) g.animateCamera(CameraUpdateFactory.newLatLng(LatLng(lat, lon)))
         }
 

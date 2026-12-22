@@ -1,5 +1,5 @@
 // =========================================================
-// Maprog · importar senderos homologados (GR, PR, SL) de toda España
+// Ivaruta: importar senderos homologados (GR, PR, SL) de toda España
 // Fuente: OpenStreetMap (© colaboradores de OpenStreetMap, ODbL) vía Overpass API.
 // Altitudes: Open-Meteo Elevation API (Copernicus DEM GLO-90, CC BY 4.0).
 //
@@ -19,7 +19,7 @@ const OVERPASS = [
   "https://overpass.private.coffee/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
 ];
-const ATRIB_OSM = "© colaboradores de OpenStreetMap (ODbL) · altitudes: Copernicus DEM vía Open-Meteo (CC BY 4.0)";
+const ATRIB_OSM = "© colaboradores de OpenStreetMap (ODbL), altitudes: Copernicus DEM vía Open-Meteo (CC BY 4.0)";
 const MAX_PUNTOS = 400;   // mínimo tras simplificar; las rutas largas tienen más (10 por km, hasta 3000)
 const TOLERANCIA_M = 8;   // Douglas-Peucker: se quitan puntos que se desvían menos de 8 m
 
@@ -137,7 +137,7 @@ async function overpass(query: string): Promise<any> {
     try {
       const r = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Maprog/1.1 (importador de senderos)" },
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Ivaruta/2.0 (importador de senderos)" },
         body: "data=" + encodeURIComponent(query),
         signal: AbortSignal.timeout(30000), // si un servidor no contesta en 30 s, se prueba el siguiente
       });
@@ -283,7 +283,7 @@ async function geom(sb: SB, lote: number) {
 
 /** Paso 3: altitudes (100 muestras por ruta) y desnivel. */
 async function altitud(sb: SB, lote: number) {
-  const { data: rutas, error } = await sb.from("trails").select("id, points, distance_m")
+  const { data: rutas, error } = await sb.from("trails").select("id, points, distance_m, attribution")
     .eq("needs_elevation", true).limit(lote);
   if (error) throw new Error(error.message);
   let hechas = 0;
@@ -321,6 +321,7 @@ async function altitud(sb: SB, lote: number) {
       moving_time_s: tiempo(km, sube, baja),
       total_time_s: tiempo(km, sube, baja),
       needs_elevation: false,
+      attribution: /Copernicus/.test(r.attribution ?? "") ? r.attribution : [r.attribution, "altitudes: Copernicus DEM, vía Open-Meteo (CC BY 4.0)"].filter(Boolean).join("; "),
     }).eq("id", r.id);
     hechas++;
   }

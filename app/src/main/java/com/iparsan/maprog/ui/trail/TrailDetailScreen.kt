@@ -1,101 +1,78 @@
 package com.iparsan.maprog.ui.trail
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
-import com.iparsan.maprog.ui.components.OfflineMaps
+import com.iparsan.maprog.ui.components.BotonPrincipal
 import com.iparsan.maprog.MaprogApp
-import com.iparsan.maprog.data.ListEntryEntity
 import com.iparsan.maprog.data.ListEntity
+import com.iparsan.maprog.data.ListEntryEntity
 import com.iparsan.maprog.data.TrailFull
 import com.iparsan.maprog.recording.FollowTarget
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.remote.Comment
+import com.iparsan.maprog.remote.DiaMeteo
+import com.iparsan.maprog.remote.Meteo
+import com.iparsan.maprog.remote.Prevision
 import com.iparsan.maprog.remote.Social
-import com.iparsan.maprog.ui.components.Avatar
-import com.iparsan.maprog.ui.components.DifficultyChip
-import com.iparsan.maprog.ui.components.ElevationProfile
-import com.iparsan.maprog.ui.components.MapPrefs
-import com.iparsan.maprog.ui.components.OsmMap
-import com.iparsan.maprog.ui.components.Stat
-import com.iparsan.maprog.ui.components.TrailRankBadge
-import com.iparsan.maprog.ui.components.startEndPins
-import com.iparsan.maprog.ui.components.trackLine
-import com.iparsan.maprog.ui.components.waypointPins
+import com.iparsan.maprog.ui.components.*
+import com.iparsan.maprog.ui.record.ElegirDificultad
+import com.iparsan.maprog.ui.theme.Granada
+import com.iparsan.maprog.ui.theme.Pinsapo
+import com.iparsan.maprog.ui.theme.Retama
+import com.iparsan.maprog.ui.theme.cifra
+import com.iparsan.maprog.util.*
 import com.iparsan.maprog.util.Activity
-import com.iparsan.maprog.util.Fmt
-import com.iparsan.maprog.util.WaypointTypes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** Dirección pública de una ruta: abre la app si está instalada y, si no, su página en ivaruta.app. */
+fun enlaceRuta(remoteId: String) = "https://ivaruta.app/ruta/?id=$remoteId"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrailDetailScreen(
-    localId: Long?,
-    remoteId: String?,
-    onBack: () -> Unit,
-    onFollow: () -> Unit,
-    onOpenUser: (String) -> Unit,
-    onOpenLocal: (Long) -> Unit,
+    localId: Long?, remoteId: String?, onBack: () -> Unit, onFollow: () -> Unit, onOpenUser: (String) -> Unit, onOpenLocal: (Long) -> Unit,
 ) {
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
@@ -103,537 +80,524 @@ fun TrailDetailScreen(
 
     var trail by remember { mutableStateOf<TrailFull?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var comments by remember { mutableStateOf<List<Comment>>(emptyList()) }
-    var clapped by remember { mutableStateOf(false) }
-    var claps by remember { mutableStateOf(0) }
-    var newComment by remember { mutableStateOf("") }
-    var savedLocalId by remember { mutableStateOf<Long?>(localId) }
-    var showLists by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    val layer = MapPrefs.layer
+    var intento by remember { mutableIntStateOf(0) }
+    var ocupado by remember { mutableStateOf(false) }
+    var comentarios by remember { mutableStateOf<List<Comment>>(emptyList()) }
+    var aplaudida by remember { mutableStateOf(false) }
+    var aplausos by remember { mutableIntStateOf(0) }
+    var guardadaId by remember { mutableStateOf(localId) }
+    var prevision by remember { mutableStateOf<Prevision?>(null) }
+    var verListas by remember { mutableStateOf(false) }
+    var borrar by remember { mutableStateOf(false) }
+    var editar by remember { mutableStateOf(false) }
+    var mapaGrande by remember { mutableStateOf(false) }
+    var denuncia by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var foto by remember { mutableStateOf<String?>(null) }
 
-    fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+    fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
 
-    suspend fun loadSocial(rid: String) {
-        if (!Social.enabled) return
+    LaunchedEffect(localId, remoteId, intento) {
+        error = null
         try {
-            comments = Social.comments(rid)
-            clapped = Social.hasClapped(rid)
-        } catch (_: Exception) { }
-    }
-
-    LaunchedEffect(localId, remoteId) {
-        try {
+            // Una ruta guardada se abre desde el móvil aunque se llegue a ella desde el buscador: así funciona sin conexión
+            val copia = remoteId?.let { repo.trails.byRemoteId(it)?.id }
+            if (copia != null) guardadaId = copia
             val t = when {
                 localId != null -> repo.loadLocal(localId)
-                remoteId != null -> repo.loadRemote(remoteId)
+                remoteId != null -> try { repo.loadRemote(remoteId) } catch (e: Exception) { if (e is CancellationException || copia == null) throw e else repo.loadLocal(copia) }
                 else -> null
             }
-            trail = t
-            claps = t?.claps ?: 0
-            if (t == null) error = "No se encontró la ruta"
-            if (remoteId != null) savedLocalId = repo.trails.byRemoteId(remoteId)?.id
-            t?.remoteId?.let { loadSocial(it) }
-        } catch (e: Exception) { error = "No se pudo cargar la ruta: ${e.message}" }
+            if (t == null) { error = "Esta ruta ya no existe o es privada."; return@LaunchedEffect }
+            trail = t; aplausos = t.claps
+            t.remoteId?.let { rid ->
+                runCatching { comentarios = Social.comments(rid); aplaudida = Social.hasClapped(rid) }
+            }
+            t.points.firstOrNull()?.let { prevision = Meteo.prevision(it.lat, it.lon) }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { error = Social.explica(e) }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(trail?.name ?: "Ruta", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") } },
-                actions = {
-                    trail?.let { t ->
-                        IconButton(onClick = {
-                            scope.launch {
-                                val uri = repo.exportGpx(t)
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/gpx+xml"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    putExtra(Intent.EXTRA_TEXT, "${t.name} · ${Fmt.km(t.distanceM)} · ↗ ${t.elevGainM.toInt()} m — compartida con Maprog")
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                ctx.startActivity(Intent.createChooser(send, "Compartir ruta (GPX)"))
-                            }
-                        }) { Icon(Icons.Filled.Share, "Compartir") }
-                    }
-                },
-            )
-        },
-    ) { pad ->
-        val t = trail
-        if (t == null) {
-            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                if (error != null) Text(error!!, Modifier.padding(24.dp)) else CircularProgressIndicator()
-            }
-            return@Scaffold
+    val t = trail
+    if (t == null) {
+        Box(Modifier.fillMaxSize()) {
+            if (error != null) Vacio("No se ha podido abrir la ruta", error!!, Modifier.align(Alignment.Center), Icons.Filled.CloudOff, "Reintentar") { intento++ }
+            else Column { Esqueleto(Modifier.fillMaxWidth().height(320.dp)); EsqueletoTarjeta() }
+            BotonFoto(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", Modifier.statusBarsPadding().padding(12.dp), onBack)
         }
-        val mine = t.authorId != null && t.authorId == Social.currentUserId()
-        val act = Activity.of(t.activity)
+        return
+    }
+    val mia = t.localId != null && !t.saved || t.authorId != null && t.authorId == Social.currentUserId()
+    val nombre = remember(t.name, t.ref) { Nombres.de(t.name, t.ref) }
+    val perfil = remember(t.points) { DatosPerfil(t.points) }
+    val guardada = guardadaId != null
+    suspend fun guarda(): Long = guardadaId ?: repo.saveRemote(t).also { guardadaId = it }
 
-        Column(Modifier.fillMaxSize().padding(pad)) {
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-        LazyColumn(
-            Modifier.fillMaxWidth().weight(1f).background(MaterialTheme.colorScheme.surface),
-        ) {
-            // ---- Portada: foto de la zona con el nombre encima (o el mapa si no hay foto) ----
-            item {
-                Box(Modifier.fillMaxWidth().height(250.dp).clipToBounds()) {
-                    if (t.coverUrl != null) {
-                        AsyncImage(
-                            model = t.coverUrl,
-                            contentDescription = "Foto de la zona de ${t.name}",
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        OsmMap(
-                            modifier = Modifier.fillMaxSize(),
-                            layer = layer,
-                            lines = listOf(trackLine(t.points)),
-                            pins = startEndPins(t.points) + waypointPins(t.waypoints),
-                            fitTo = t.points,
-                        )
-                        com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
-                    }
-                    if (t.coverUrl != null) {
-                        // Degradado para que el título se lea bien sobre la foto
-                        Box(
-                            Modifier.fillMaxWidth().height(150.dp).align(Alignment.BottomCenter).background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.78f)),
-                                ),
-                            ),
-                        )
-                        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            t.official?.ref?.let { ref ->
-                                Text(
-                                    "🪧 $ref",
-                                    color = androidx.compose.ui.graphics.Color.White,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            Text(
-                                t.name,
-                                color = androidx.compose.ui.graphics.Color.White,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 3,
-                            )
-                        }
-                        // Crédito de la foto (obligatorio por su licencia), pequeño y discreto
-                        t.coverAttribution?.let { credito ->
-                            Text(
-                                credito,
-                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(8.dp)
-                                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                                    .clickable(enabled = t.coverPage != null) { t.coverPage?.let { runCatching { uriHandler.openUri(it) } } }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            // ---- Cabecera: nombre (si no está sobre la foto), etiquetas y datos clave ----
-            item {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    if (t.coverUrl == null) {
-                        Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${act.emoji} ${act.label}", style = MaterialTheme.typography.labelLarge)
-                        DifficultyChip(t.difficulty)
-                        if (t.circular) Text("🔁 Circular", style = MaterialTheme.typography.labelMedium)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    // Datos clave en recuadros, como en las apps de rutas
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DatoClave("Distancia", Fmt.km(t.distanceM), Modifier.weight(1f))
-                        DatoClave("Desnivel +", "${t.elevGainM.toInt()} m", Modifier.weight(1f))
-                        DatoClave("Tiempo", Fmt.duration(t.totalTimeS), Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    val of = t.official
-                    if (of != null) {
-                        // Sendero homologado: tipo, lugar y procedencia de los datos
-                        val tipo = when (of.trailType) {
-                            "GR" -> "Sendero de Gran Recorrido"
-                            "PR" -> "Sendero de Pequeño Recorrido"
-                            "SL" -> "Sendero Local"
-                            else -> "Sendero homologado"
-                        }
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        ) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("🪧 " + listOfNotNull(of.ref, tipo).joinToString(" · "), fontWeight = FontWeight.Bold)
-                                val lugar = listOfNotNull(of.town, of.province, of.community).distinct().joinToString(", ")
-                                if (lugar.isNotBlank()) Text("📍 $lugar", style = MaterialTheme.typography.bodyMedium)
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    of.attribution ?: "Senderos homologados © FEDME",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.clickable(enabled = of.sourceUrl != null) { of.sourceUrl?.let { runCatching { uriHandler.openUri(it) } } },
-                                )
-                            }
-                        }
-                    } else Row(
-                        Modifier.fillMaxWidth().clickable(enabled = t.authorId != null && !mine) { t.authorId?.let(onOpenUser) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Avatar(t.authorName ?: if (t.authorId == null) "Yo" else "?")
-                        Column(Modifier.padding(start = 8.dp)) {
-                            Text(t.authorName ?: if (mine || t.authorId == null) "Tu ruta" else "Autor", fontWeight = FontWeight.Bold)
-                            if (t.createdAt > 0) Text(Fmt.date(t.createdAt), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            }
-            // ---- Mapa de la ruta en un recuadro redondeado (cuando la portada es la foto) ----
-            if (t.coverUrl != null) item {
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(280.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(2.dp),
-                ) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).clipToBounds()) {
-                        OsmMap(
-                            modifier = Modifier.fillMaxSize(),
-                            layer = layer,
-                            lines = listOf(trackLine(t.points)),
-                            pins = startEndPins(t.points) + waypointPins(t.waypoints),
-                            fitTo = t.points,
-                        )
-                        com.iparsan.maprog.ui.components.LayerPicker(Modifier.align(Alignment.TopEnd).padding(8.dp))
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-            // ---- Acciones ----
-            item {
-                Column(Modifier.padding(horizontal = 14.dp)) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                busy = true
-                                try {
-                                    val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
-                                    // Por si se pierde la cobertura a mitad de ruta: se descarga ya el mapa de la zona
-                                    OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
-                                    Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints))
-                                    Recorder.setActivity(t.activity)
-                                    onFollow()
-                                } catch (e: Exception) { toast("Error: ${e.message}") }
-                                busy = false
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy && t.points.size >= 2,
-                    ) {
-                        Icon(Icons.Filled.Navigation, null); Spacer(Modifier.width(6.dp)); Text("Seguir ruta")
-                    }
-                    // ---- Mapas sin conexión: topográfico y satélite (PNOA), los dos del IGN ----
-                    val online by com.iparsan.maprog.ui.components.Connectivity.online
-                    for (kind in OfflineMaps.Kind.entries) {
-                        val clave = savedLocalId?.let { OfflineMaps.key(it, kind) }
-                        val descargado = clave != null && OfflineMaps.downloaded.containsKey(clave)
-                        val prog = clave?.let { OfflineMaps.progress[it] }
-                        val mb = remember(t.points, kind) { OfflineMaps.estimatedMb(t.points, kind) }
-                        val que = if (kind == OfflineMaps.Kind.TOPO) "mapa" else "satélite"
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    val id = savedLocalId ?: repo.saveRemote(t).also { savedLocalId = it }
-                                    OfflineMaps.download(OfflineMaps.key(id, kind), t.name, t.points, kind)
-                                    toast(
-                                        if (kind == OfflineMaps.Kind.TOPO) "Descargando el mapa de la ruta (mapa topográfico del IGN)"
-                                        else "Descargando la vista satélite de la ruta (ortofoto PNOA del IGN). Para verla, elige «Satélite IGN» en el botón de mapas."
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !descargado && (prog == null || prog.finished) && online && t.points.size >= 2,
-                        ) {
-                            Icon(
-                                when {
-                                    descargado -> Icons.Filled.DownloadDone
-                                    else -> Icons.Filled.Download
-                                }, null, Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                when {
-                                    descargado -> if (kind == OfflineMaps.Kind.TOPO) "Mapa descargado: listo sin conexión" else "Satélite descargado: listo sin conexión"
-                                    prog != null && !prog.finished -> "Descargando $que… ${prog.done * 100 / maxOf(1, prog.total)} %"
-                                    prog != null && prog.finished -> "Descarga de $que incompleta: reintentar"
-                                    !online -> "Sin conexión: no se puede descargar el $que"
-                                    kind == OfflineMaps.Kind.TOPO -> "Descargar mapa sin conexión (≈ $mb MB)"
-                                    else -> "Descargar satélite sin conexión (≈ $mb MB)"
-                                },
-                                maxLines = 1, softWrap = false,
-                            )
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (t.remoteId != null && t.localId == null) {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        if (savedLocalId == null) { savedLocalId = repo.saveRemote(t); toast("Guardada en tu móvil: disponible sin conexión") }
-                                        else toast("Ya la tienes en «Rutas guardadas»")
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
-                            ) {
-                                Icon(if (savedLocalId != null) Icons.Filled.DownloadDone else Icons.Filled.Download, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp)); Text(if (savedLocalId != null) "Guardada" else "Guardar", maxLines = 1, softWrap = false)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    if (savedLocalId == null) savedLocalId = repo.saveRemote(t)
-                                    showLists = true
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
-                        ) { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Lista", maxLines = 1, softWrap = false) }
-                        if (t.remoteId != null) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (Social.currentUserId() == null) { toast("Inicia sesión en Perfil para aplaudir"); return@OutlinedButton }
-                                    scope.launch {
-                                        try {
-                                            clapped = Social.toggleClap(t.remoteId)
-                                            claps += if (clapped) 1 else -1
-                                        } catch (e: Exception) { toast("Error: ${e.message}") }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f),
-                            ) { Text((if (clapped) "👏 " else "👏🏻 ") + claps) }
-                        }
-                    }
-                    if (t.localId != null && (t.authorId == null || mine)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (t.remoteId == null && Social.enabled) {
-                                OutlinedButton(
-                                    onClick = {
-                                        scope.launch {
-                                            busy = true
-                                            try {
-                                                val rid = repo.upload(t.localId)
-                                                trail = t.copy(remoteId = rid, isPublic = true)
-                                                toast("¡Ruta publicada en la comunidad!")
-                                            } catch (e: Exception) { toast(e.message ?: "Error al subir") }
-                                            busy = false
-                                        }
-                                    },
-                                    enabled = !busy, modifier = Modifier.weight(1f),
-                                ) { Icon(Icons.Filled.CloudUpload, null); Spacer(Modifier.width(4.dp)); Text("Publicar") }
-                            }
-                            OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Delete, null); Spacer(Modifier.width(4.dp)); Text("Eliminar")
-                            }
-                        }
-                    }
-                }
-            }
-            // ---- Estadísticas ----
-            item {
-                Column(Modifier.padding(14.dp)) {
-                    Text("Estadísticas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth()) {
-                        Stat("Distancia", Fmt.km(t.distanceM), Modifier.weight(1f))
-                        Stat("Desnivel +", Fmt.m(t.elevGainM), Modifier.weight(1f))
-                        Stat("Desnivel −", Fmt.m(t.elevLossM), Modifier.weight(1f))
-                    }
-                    Row(Modifier.fillMaxWidth()) {
-                        Stat("Altitud máx.", Fmt.m(t.maxEleM), Modifier.weight(1f))
-                        Stat("Altitud mín.", Fmt.m(t.minEleM), Modifier.weight(1f))
-                        Stat("Tiempo", if (t.totalTimeS > 0) Fmt.hoursMinutes(t.totalTimeS) else "—", Modifier.weight(1f))
-                    }
-                    if (t.movingTimeS > 0) Row(Modifier.fillMaxWidth()) {
-                        Stat("En movimiento", Fmt.hoursMinutes(t.movingTimeS), Modifier.weight(1f))
-                        Stat("Vel. media", Fmt.speed(t.distanceM / t.movingTimeS * 3.6), Modifier.weight(1f))
-                        Stat("Waypoints", t.waypoints.size.toString(), Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    ElevationProfile(t.points)
-                }
-            }
-            // ---- Descripción ----
-            if (t.description.isNotBlank()) item {
-                Column(Modifier.padding(14.dp)) {
-                    Text("Descripción", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(t.description)
-                }
-            }
-            // ---- Fotos ----
-            val photos = t.waypoints.mapNotNull { w -> w.photo?.let { it to w.name } }
-            if (photos.isNotEmpty()) item {
-                Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Fotos", Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(photos) { (url, name) ->
-                            AsyncImage(
-                                model = url, contentDescription = name, contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(140.dp).clip(RoundedCornerShape(10.dp)),
-                            )
-                        }
-                    }
-                }
-            }
-            // ---- Waypoints ----
-            if (t.waypoints.isNotEmpty()) {
-                item { Text("Waypoints", Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
-                items(t.waypoints) { w ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(WaypointTypes.emoji(w.type), style = MaterialTheme.typography.headlineSmall)
-                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                            Text(w.name, fontWeight = FontWeight.Bold)
-                            Text("${WaypointTypes.label(w.type).substringAfter(' ')} · ${w.ele.toInt()} m", style = MaterialTheme.typography.labelSmall)
-                            if (w.description.isNotBlank()) Text(w.description, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-            // ---- Comentarios ----
-            if (t.remoteId != null && Social.enabled) {
+    fun compartirEnlace() {
+        val txt = "${nombre.titulo}: ${Fmt.km(t.distanceM)}, ${Fmt.m(t.elevGainM)} de subida\n${enlaceRuta(t.remoteId!!)}"
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, txt), "Compartir ruta"))
+    }
+    fun compartirGpx() {
+        scope.launch {
+            val uri = repo.exportGpx(t)
+            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/gpx+xml").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Compartir archivo GPX"))
+        }
+    }
+
+    val lista = rememberLazyListState()
+    val pasada by remember { derivedStateOf { lista.firstVisibleItemIndex > 0 || lista.firstVisibleItemScrollOffset > 500 } }
+
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 24.dp)) {
+                item { Portada(t, nombre, perfil) }
+                item { BandaDatos(t) }
+                item { AutorOSendero(t, mia, onOpenUser) }
+                item { Condiciones(t, prevision) }
+                // ---- Mapa y perfil ----
                 item {
-                    HorizontalDivider(Modifier.padding(top = 8.dp))
-                    Text("Comentarios (${comments.size})", Modifier.padding(14.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                items(comments, key = { it.id ?: it.hashCode().toString() }) { c ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        Avatar(c.username, 30)
-                        Column(Modifier.padding(start = 8.dp)) {
-                            Text(c.username ?: "Usuario", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.clickable { onOpenUser(c.userId) })
-                            Text(c.text)
+                    Seccion("Recorrido")
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(230.dp).clip(RoundedCornerShape(20.dp))) {
+                        OsmMap(Modifier.fillMaxSize(), MapPrefs.layer, remember(t.points) { listOf(trackLine(t.points)) }, remember(t.points) { startEndPins(t.points) + waypointPins(t.waypoints) }, fitTo = t.points, interactivo = false)
+                        // Por encima del mapa: tocar lo abre a pantalla completa y deslizar mueve la página, no el mapa
+                        Box(Modifier.matchParentSize().clickable(onClickLabel = "Ver el mapa a pantalla completa") { mapaGrande = true })
+                        Row(Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(Pinsapo.copy(alpha = 0.9f)).padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.OpenInFull, null, Modifier.size(15.dp), tint = Color.White); Text("Abrir mapa", Modifier.padding(start = 7.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
                         }
                     }
+                    PerfilElevacion(perfil, Modifier.padding(horizontal = 16.dp).padding(top = 18.dp))
+                }
+                item { MasDatos(t) }
+                if (t.description.isNotBlank()) item {
+                    Seccion("Descripción")
+                    // Los datos oficiales traen «11.69 km»: en español los decimales van con coma
+                    Text(t.description.replace(Regex("(\\d)\\.(\\d{1,2}) km"), "$1,$2 km"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
                 }
                 item {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = newComment, onValueChange = { newComment = it.take(1000) },
-                            placeholder = { Text(if (Social.currentUserId() != null) "Escribe un comentario" else "Inicia sesión para comentar") },
-                            enabled = Social.currentUserId() != null, modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            enabled = newComment.isNotBlank(),
-                            onClick = {
-                                scope.launch {
-                                    try {
-                                        Social.addComment(t.remoteId, newComment.trim())
-                                        newComment = ""
-                                        loadSocial(t.remoteId)
-                                    } catch (e: Exception) { toast("Error: ${e.message}") }
-                                }
-                            },
-                        ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar") }
-                    }
-                    Spacer(Modifier.height(24.dp))
-                }
-            } else {
-                item { Spacer(Modifier.height(24.dp)) }
-            }
-        }
-        } // Column (mapa + lista)
-
-        if (showLists) {
-            savedLocalId?.let { lid -> ListPickerDialog(lid) { showLists = false } }
-        }
-        if (confirmDelete) {
-            AlertDialog(
-                onDismissRequest = { confirmDelete = false },
-                title = { Text("¿Eliminar esta ruta?") },
-                text = { Text(if (t.remoteId != null && mine) "Se borrará de tu móvil y también de la comunidad. No se puede deshacer." else "Se borrará de tu móvil. No se puede deshacer.") },
-                confirmButton = {
-                    TextButton(onClick = {
+                    SinCobertura(t, guardadaId) { kind ->
                         scope.launch {
-                            try {
-                                if (t.remoteId != null && mine) Social.deleteTrail(t.remoteId)
-                                t.localId?.let { id -> repo.trails.trail(id)?.let { repo.trails.delete(it) } }
-                                confirmDelete = false
-                                onBack()
-                            } catch (e: Exception) { toast("Error: ${e.message}") }
+                            try { OfflineMaps.download(OfflineMaps.key(guarda(), kind), t.name, t.points, kind) } catch (e: Exception) { toast(Social.explica(e)) }
                         }
-                    }) { Text("Eliminar") }
-                },
-                dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
-            )
+                    }
+                }
+                val fotos = t.waypoints.mapNotNull { w -> w.photo?.let { it to w.name } }
+                if (fotos.isNotEmpty()) item {
+                    Seccion("Fotos")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(fotos) { (url, n) -> AsyncImage(url, n, Modifier.size(190.dp, 142.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { foto = url }, contentScale = ContentScale.Crop) }
+                    }
+                }
+                if (t.waypoints.isNotEmpty()) {
+                    item { Seccion("Puntos de interés") }
+                    items(t.waypoints) { w -> FilaPunto(w) }
+                }
+                if (t.remoteId != null && Social.enabled) {
+                    item { Seccion(if (comentarios.isEmpty()) "Comentarios" else "Comentarios (${comentarios.size})") }
+                    if (comentarios.isEmpty()) item { Text("Nadie ha comentado todavía. Si la has hecho hace poco, cuenta cómo está el camino.", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    items(comentarios, key = { it.id ?: it.hashCode() }) { c ->
+                        FilaComentario(c, onOpenUser, onBorrar = {
+                            scope.launch { try { Social.deleteComment(c.id!!); comentarios = comentarios - c } catch (e: Exception) { toast(Social.explica(e)) } }
+                        }, onDenunciar = { denuncia = "comment" to c.id!! })
+                    }
+                    item { EscribirComentario { txt, hecho ->
+                        scope.launch {
+                            try { Social.addComment(t.remoteId, txt); comentarios = Social.comments(t.remoteId); hecho() } catch (e: Exception) { toast(Social.explica(e)) }
+                        }
+                    } }
+                }
+            }
+            // ---- Barra superior: transparente sobre la foto, sólida al bajar ----
+            val oscura = !pasada
+            Row(
+                Modifier.fillMaxWidth().background(if (pasada) MaterialTheme.colorScheme.surface else Color.Transparent).statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BotonFoto(Icons.AutoMirrored.Filled.ArrowBack, "Atrás", sobreFoto = oscura, onClick = onBack)
+                Text(if (pasada) nombre.titulo else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (t.remoteId != null) BotonFoto(if (aplaudida) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, if (aplaudida) "Quitar me gusta" else "Me gusta", sobreFoto = oscura, tinte = if (aplaudida) Granada else null) {
+                    if (Social.currentUserId() == null) toast("Inicia sesión en Perfil para dar me gusta")
+                    else scope.launch { try { aplaudida = Social.toggleClap(t.remoteId); aplausos += if (aplaudida) 1 else -1 } catch (e: Exception) { toast(Social.explica(e)) } }
+                }
+                BotonFoto(Icons.Filled.Share, "Compartir", sobreFoto = oscura) { if (t.remoteId != null) compartirEnlace() else compartirGpx() }
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    BotonFoto(Icons.Filled.MoreVert, "Más opciones", sobreFoto = oscura) { menu = true }
+                    DropdownMenu(menu, { menu = false }) {
+                        @Composable fun op(txt: String, ic: ImageVector, rojo: Boolean = false, f: () -> Unit) = DropdownMenuItem(
+                            { Text(txt, color = if (rojo) MaterialTheme.colorScheme.error else Color.Unspecified) }, { menu = false; f() }, leadingIcon = { Icon(ic, null, tint = if (rojo) MaterialTheme.colorScheme.error else LocalContentColor.current) })
+                        op("Añadir a una lista", Icons.AutoMirrored.Filled.PlaylistAdd) { scope.launch { guarda(); verListas = true } }
+                        op("Exportar GPX", Icons.Filled.FileDownload) { compartirGpx() }
+                        op("Cómo llegar al inicio", Icons.Filled.Directions) {
+                            val p = t.points.firstOrNull() ?: return@op
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${p.lat},${p.lon}(${Uri.encode("Inicio: ${nombre.titulo}")})"))) }.onFailure { toast("No hay ninguna app de mapas instalada") }
+                        }
+                        if (mia && t.localId != null) {
+                            op("Editar", Icons.Filled.Edit) { editar = true }
+                            if (t.remoteId == null && Social.enabled) op("Publicar", Icons.Filled.CloudUpload) {
+                                scope.launch {
+                                    ocupado = true
+                                    try { trail = t.copy(remoteId = repo.upload(t.localId), isPublic = true); toast("Ruta publicada") } catch (e: Exception) { toast(Social.explica(e)) }
+                                    ocupado = false
+                                }
+                            }
+                        }
+                        if (guardada && t.localId != null) op(if (mia) "Eliminar" else "Quitar de guardadas", Icons.Filled.Delete, true) { borrar = true }
+                        if (t.remoteId != null && t.official == null && !mia) op("Denunciar", Icons.Filled.Flag) { denuncia = "trail" to t.remoteId }
+                    }
+                }
+            }
+        }
+        // ---- Acciones principales, siempre a mano ----
+        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!mia) OutlinedButton(
+                    onClick = { scope.launch { if (guardada) toast("La tienes en Perfil, Guardadas") else try { guarda(); toast("Guardada en el móvil") } catch (e: Exception) { toast(Social.explica(e)) } } },
+                    modifier = Modifier.height(54.dp), shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(horizontal = 18.dp),
+                ) { Icon(if (guardada) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, null, Modifier.size(20.dp)); Text(if (guardada) "Guardada" else "Guardar", Modifier.padding(start = 7.dp), style = MaterialTheme.typography.titleSmall) }
+                BotonPrincipal(
+                    onClick = {
+                        if (Recorder.state.value.active) { Recorder.setFollow(FollowTarget(guardadaId ?: 0, t.name, t.points, t.waypoints, t.activity)); onFollow(); return@BotonPrincipal }
+                        scope.launch {
+                            ocupado = true
+                            try {
+                                val id = guarda()
+                                // Por si se pierde la cobertura a mitad de ruta: se descarga ya el mapa de la zona
+                                OfflineMaps.download(OfflineMaps.key(id), t.name, t.points)
+                                Recorder.setActivity(t.activity)
+                                Recorder.setFollow(FollowTarget(id, t.name, t.points, t.waypoints, t.activity))
+                                onFollow()
+                            } catch (e: Exception) { toast(Social.explica(e)) }
+                            ocupado = false
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(54.dp), shape = RoundedCornerShape(16.dp), enabled = !ocupado && t.points.size >= 2,
+                ) { Icon(Icons.Filled.Navigation, null, Modifier.size(20.dp)); Text("Seguir ruta", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+    }
+
+    if (mapaGrande) MapaCompleto(t, nombre.titulo, perfil) { mapaGrande = false }
+    foto?.let { url ->
+        Dialog({ foto = null }, DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Color.Black).clickable { foto = null }) {
+                AsyncImage(url, "Foto a pantalla completa", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                BotonFoto(Icons.Filled.Close, "Cerrar", Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(10.dp)) { foto = null }
+            }
+        }
+    }
+    if (verListas) guardadaId?.let { ListPickerDialog(it) { verListas = false } }
+    if (editar && t.localId != null) EditarRuta(t, { editar = false }) { n, d, a, dif ->
+        scope.launch {
+            try { repo.edit(t.localId, n, d, a, dif); trail = t.copy(name = n, description = d, activity = a, difficulty = dif); editar = false } catch (e: Exception) { toast(Social.explica(e)) }
+        }
+    }
+    denuncia?.let { (tipo, id) -> Denunciar(tipo, id) { denuncia = null } }
+    if (borrar) AlertDialog(
+        onDismissRequest = { borrar = false },
+        title = { Text(if (mia) "¿Eliminar esta ruta?" else "¿Quitar de guardadas?") },
+        text = { Text(if (!mia) "Podrás volver a guardarla cuando quieras." else if (t.remoteId != null) "Se borrará del móvil y también de la comunidad. No se puede deshacer." else "Se borrará del móvil. No se puede deshacer.") },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    try {
+                        if (t.remoteId != null && mia) Social.deleteTrail(t.remoteId)
+                        t.localId?.let { id -> repo.trails.trail(id)?.let { repo.trails.delete(it) }; OfflineMaps.olvida(id) }
+                        borrar = false; onBack()
+                    } catch (e: Exception) { toast(Social.explica(e)) }
+                }
+            }) { Text(if (mia) "Eliminar" else "Quitar", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = { borrar = false }) { Text("Cancelar") } },
+    )
+}
+
+/** Botón redondo que se lee sobre una foto o sobre el fondo de la pantalla. */
+@Composable
+private fun BotonFoto(icono: ImageVector, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) = BotonFoto(icono, desc, modifier, true, null, onClick)
+
+@Composable
+private fun BotonFoto(icono: ImageVector, desc: String, modifier: Modifier = Modifier, sobreFoto: Boolean, tinte: Color? = null, onClick: () -> Unit) {
+    Surface(onClick, modifier.size(44.dp), shape = CircleShape, color = if (sobreFoto) Color.Black.copy(alpha = 0.42f) else Color.Transparent, contentColor = if (sobreFoto) Color.White else MaterialTheme.colorScheme.onSurface) {
+        Box(contentAlignment = Alignment.Center) { Icon(icono, desc, Modifier.size(23.dp), tint = tinte?.takeIf { !sobreFoto } ?: LocalContentColor.current) }
+    }
+}
+
+@Composable
+private fun Portada(t: TrailFull, n: NombreRuta, perfil: DatosPerfil) {
+    val abrir = LocalUriHandler.current
+    Box(Modifier.fillMaxWidth().height(350.dp)) {
+        if (t.coverUrl != null) {
+            AsyncImage(t.coverUrl, "Foto de la zona", Modifier.fillMaxSize().background(Pinsapo), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(VeloFoto))
+        } else FondoMarca(Modifier.fillMaxSize(), intensidad = 0.13f) {
+            Silueta(remember(t.points) { Trazo.de(t.points, 200) }, Modifier.fillMaxSize().statusBarsPadding().padding(top = 44.dp, bottom = 120.dp), grosor = 4.dp)
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(end = 16.dp, bottom = 16.dp)) {
+            n.matricula?.let { Matricula(it, color = Granada); Spacer(Modifier.height(8.dp)) }
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(n.titulo, color = Color.White, style = MaterialTheme.typography.displaySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                val sub = listOfNotNull(n.etapa, t.place).joinToString(". ")
+                if (sub.isNotEmpty()) Text(sub, Modifier.padding(top = 3.dp), color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyLarge)
+                // Crédito de la foto (lo pide su licencia)
+                if (t.coverUrl != null) t.coverAttribution?.let { c ->
+                    Text(c.replace(" · ", ", "), Modifier.padding(top = 6.dp).clickable(enabled = t.coverPage != null) { t.coverPage?.let { p -> runCatching { abrir.openUri(p) } } }, color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
 
-/** Diálogo para añadir la ruta a una de tus listas (o crear una nueva). */
+@Composable
+private fun BandaDatos(t: TrailFull) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Dato("Distancia", Fmt.km(t.distanceM), tam = 34)
+        Dato("Subida", Fmt.m(t.elevGainM), tam = 34)
+        Dato("Tiempo", if (t.totalTimeS > 0) Fmt.tiempo(t.totalTimeS) else "–", tam = 34)
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Dificultad(t.difficulty)
+        val a = Activity.of(t.activity)
+        Etiqueta(a.icono(), a.label)
+        Etiqueta(if (t.circular) Icons.Filled.Loop else Icons.Filled.TrendingFlat, if (t.circular) "Circular" else "Solo ida")
+    }
+}
+
+@Composable
+private fun Etiqueta(icono: ImageVector, texto: String) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Icon(icono, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(texto, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+}
+
+@Composable
+private fun AutorOSendero(t: TrailFull, mia: Boolean, onOpenUser: (String) -> Unit) {
+    val abrir = LocalUriHandler.current
+    val of = t.official
+    if (of != null) {
+        val tipo = when (of.trailType) { "GR" -> "Sendero de Gran Recorrido"; "PR" -> "Sendero de Pequeño Recorrido"; "SL" -> "Sendero Local"; else -> "Sendero" }
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Verified, null, tint = MaterialTheme.colorScheme.secondary)
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("$tipo homologado", style = MaterialTheme.typography.titleSmall)
+                Text((of.attribution ?: "Datos: FEDME").replace(" · ", ", "), Modifier.clickable(enabled = of.sourceUrl != null) { of.sourceUrl?.let { runCatching { abrir.openUri(it) } } }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    } else if (!mia && t.authorName != null) Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clickable(enabled = t.authorId != null) { t.authorId?.let(onOpenUser) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(t.authorName, 38)
+        Column(Modifier.padding(start = 10.dp)) { Text(t.authorName, style = MaterialTheme.typography.titleSmall); if (t.createdAt > 0) Text(Fmt.date(t.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    } else if (mia) Text("Tu ruta del ${Fmt.date(t.createdAt)}. ${if (t.remoteId != null) "Publicada" else "Solo la ves tú"}", Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Luz y tiempo: hasta qué hora se puede salir hoy sin que se haga de noche y qué previsión hay. */
+@Composable
+private fun Condiciones(t: TrailFull, prevision: Prevision?) {
+    val p = t.points.firstOrNull() ?: return
+    val sol = remember(p) { Sol.hoy(p.lat, p.lon) } ?: return
+    val ahora = System.currentTimeMillis()
+    val dura = if (t.totalTimeS > 0) t.totalTimeS else Tiempo.estimado(t.distanceM, t.elevGainM, t.elevLossM, t.activity)
+    val limite = sol.anocheceMs - dura * 1000
+    val (titulo, detalle) = when {
+        dura * 1000 > sol.anocheceMs - sol.amaneceMs -> "No cabe en un día de luz" to "Son ${Fmt.tiempo(dura)} y hoy hay ${Fmt.tiempo((sol.anocheceMs - sol.amaneceMs) / 1000)}. Divídela en etapas."
+        ahora < limite -> "Hoy, sal antes de las ${Fmt.horaCorta(limite)}" to "Así llegas con luz: anochece a las ${Fmt.horaCorta(sol.anocheceMs)}"
+        else -> "Hoy ya no da tiempo con luz" to "Anochece a las ${Fmt.horaCorta(sol.anocheceMs)} y se tarda ${Fmt.tiempo(dura)}"
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.WbTwilight, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.tertiary)
+            Column(Modifier.padding(start = 14.dp)) { Text(titulo, style = MaterialTheme.typography.titleMedium); Text(detalle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (prevision != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { prevision.dias.take(4).forEachIndexed { i, d -> DiaTiempo(d, i, Modifier.weight(1f)) } }
+            Text("Previsión de MET Norway para el inicio de la ruta" + (prevision.altitud?.let { ", a ${Fmt.m(it)}" } ?: ""), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun DiaTiempo(d: DiaMeteo, i: Int, modifier: Modifier) {
+    val fecha = remember(d.fecha) { runCatching { LocalDate.parse(d.fecha) }.getOrNull() }
+    val c = d.cielo.substringBefore('_')
+    val ic = when { "thunder" in c -> Icons.Filled.Thunderstorm; "snow" in c -> Icons.Filled.AcUnit; "sleet" in c || "rain" in c -> Icons.Filled.WaterDrop; c == "fog" -> Icons.Filled.Dehaze; c == "clearsky" || c == "fair" -> Icons.Filled.WbSunny; c == "partlycloudy" -> Icons.Filled.WbCloudy; else -> Icons.Filled.Cloud }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(if (fecha == LocalDate.now()) "Hoy" else if (fecha == LocalDate.now().plusDays(1)) "Mañana" else fecha?.dayOfWeek?.getDisplayName(TextStyle.SHORT, Locale("es", "ES"))?.replaceFirstChar { it.uppercase() } ?: "", style = MaterialTheme.typography.labelMedium)
+        Icon(ic, Meteo.texto(d.cielo), Modifier.padding(vertical = 5.dp).size(25.dp), tint = if (ic == Icons.Filled.WbSunny) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary)
+        Text("${Math.round(d.max)}° / ${Math.round(d.min)}°", style = cifra(18))
+        Text(if (d.lluvia >= 0.5) "${Math.round(d.lluvia)} mm" else "${Math.round(d.viento)} km/h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MasDatos(t: TrailFull) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp)) {
+        Dato("Bajada", Fmt.m(t.elevLossM), Modifier.weight(1f), 22)
+        Dato("Altitud máxima", Fmt.m(t.maxEleM), Modifier.weight(1f), 22)
+        if (t.official == null && t.movingTimeS > 0) Dato("Velocidad media", Fmt.speed(t.distanceM / t.movingTimeS * 3.6), Modifier.weight(1f), 22)
+        else Dato("Altitud mínima", Fmt.m(t.minEleM), Modifier.weight(1f), 22)
+    }
+}
+
+/** Mapas para usar sin conexión: topográfico y satélite, los dos del IGN. */
+@Composable
+private fun SinCobertura(t: TrailFull, localId: Long?, onDescargar: (OfflineMaps.Kind) -> Unit) {
+    if (t.points.size < 2) return
+    val online by Connectivity.online
+    Seccion("Llévatela sin cobertura")
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        OfflineMaps.Kind.entries.forEachIndexed { i, kind ->
+            if (i > 0) HorizontalDivider(Modifier.padding(start = 62.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            val clave = localId?.let { OfflineMaps.key(it, kind) }
+            val lista = clave != null && OfflineMaps.downloaded.containsKey(clave)
+            val prog = clave?.let { OfflineMaps.progress[it] }
+            val bajando = prog != null && !prog.finished
+            val mb by produceState(0, t.points, kind) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { OfflineMaps.estimatedMb(t.points, kind) } }
+            Column(Modifier.fillMaxWidth().clickable(enabled = !lista && !bajando && online) { onDescargar(kind) }.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (kind == OfflineMaps.Kind.TOPO) Icons.Filled.Terrain else Icons.Filled.SatelliteAlt, null, tint = MaterialTheme.colorScheme.secondary)
+                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                        Text(if (kind == OfflineMaps.Kind.TOPO) "Mapa topográfico" else "Foto aérea con caminos y nombres", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            when {
+                                lista -> "En el móvil, lista para usar"
+                                bajando -> "Descargando, ${prog!!.done * 100 / maxOf(1, prog.total)} %"
+                                prog != null -> "Se ha quedado a medias. Toca para seguir"
+                                !online -> "Sin conexión no se puede descargar"
+                                mb > 0 -> "Unos $mb MB"
+                                else -> "Calculando tamaño"
+                            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(if (lista) Icons.Filled.CheckCircle else Icons.Filled.FileDownload, if (lista) "Descargado" else "Descargar", tint = if (lista) Color(0xFF2E8B57) else MaterialTheme.colorScheme.primary)
+                }
+                if (bajando) LinearProgressIndicator({ prog!!.done / maxOf(1f, prog.total.toFloat()) }, Modifier.fillMaxWidth().padding(top = 10.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaPunto(w: Wpt) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(if (w.type == "danger") MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            Icon(iconoWaypoint(w.type), WaypointTypes.label(w.type), Modifier.size(22.dp), tint = if (w.type == "danger") MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(w.name, style = MaterialTheme.typography.titleSmall)
+            if (w.description.isNotBlank()) Text(w.description, style = MaterialTheme.typography.bodyMedium)
+            if (w.ele != 0.0) Text(Fmt.m(w.ele), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FilaComentario(c: Comment, onOpenUser: (String) -> Unit, onBorrar: () -> Unit, onDenunciar: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)) {
+        Box(Modifier.clickable { onOpenUser(c.userId) }) { Avatar(c.username, 36) }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(c.username ?: "Usuario", style = MaterialTheme.typography.titleSmall)
+            Text(c.text, style = MaterialTheme.typography.bodyLarge)
+            c.createdAt?.let { f -> runCatching { java.time.OffsetDateTime.parse(f).toInstant().toEpochMilli() }.getOrNull()?.let { Text(Fmt.date(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        }
+        if (c.id != null) Box {
+            IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "Opciones del comentario", Modifier.size(20.dp)) }
+            DropdownMenu(menu, { menu = false }) {
+                if (c.userId == Social.currentUserId()) DropdownMenuItem({ Text("Borrar") }, { menu = false; onBorrar() }) else DropdownMenuItem({ Text("Denunciar") }, { menu = false; onDenunciar() })
+            }
+        }
+    }
+}
+
+@Composable
+private fun EscribirComentario(onEnviar: (String, () -> Unit) -> Unit) {
+    var txt by remember { mutableStateOf("") }
+    if (Social.currentUserId() == null) { Text("Inicia sesión en Perfil para comentar.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); return }
+    OutlinedTextField(txt, { txt = it.take(1000) }, Modifier.fillMaxWidth().padding(16.dp), placeholder = { Text("¿Cómo está el camino?") }, shape = RoundedCornerShape(16.dp),
+        trailingIcon = { IconButton({ onEnviar(txt.trim()) { txt = "" } }, enabled = txt.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Publicar comentario") } })
+}
+
+/** Mapa a pantalla completa con el perfil debajo: al pasar el dedo por el perfil, el punto se ve en el mapa. */
+@Composable
+private fun MapaCompleto(t: TrailFull, titulo: String, perfil: DatosPerfil, onCerrar: () -> Unit) {
+    var punto by remember { mutableStateOf<TrackPt?>(null) }
+    Dialog(onCerrar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            Box(Modifier.weight(1f)) {
+                val fijos = remember(t.points) { startEndPins(t.points) + waypointPins(t.waypoints) }
+                OsmMap(Modifier.fillMaxSize(), MapPrefs.layer, remember(t.points) { listOf(trackLine(t.points)) }, punto?.let { fijos + MapPin(it.lat, it.lon, "", Marca.Lupa) } ?: fijos, fitTo = t.points)
+                BotonMapa(Icons.Filled.Close, "Cerrar el mapa", Modifier.statusBarsPadding().padding(12.dp), onClick = onCerrar)
+                LayerPicker(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+            }
+            Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 12.dp).navigationBarsPadding()) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PerfilElevacion(perfil, Modifier.padding(top = 6.dp), alto = 110.dp) { punto = it }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EditarRuta(t: TrailFull, onCerrar: () -> Unit, onGuardar: (String, String, String, Int) -> Unit) {
+    var n by remember { mutableStateOf(t.name) }
+    var d by remember { mutableStateOf(t.description) }
+    var a by remember { mutableStateOf(t.activity) }
+    var dif by remember { mutableIntStateOf(t.difficulty) }
+    ModalBottomSheet(onCerrar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
+            Text("Editar ruta", style = MaterialTheme.typography.headlineMedium)
+            OutlinedTextField(n, { n = it.take(120) }, Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text("Nombre") }, singleLine = true)
+            OutlinedTextField(d, { d = it.take(4000) }, Modifier.fillMaxWidth().padding(top = 10.dp), label = { Text("Descripción") }, minLines = 4)
+            Text("Dificultad", Modifier.padding(top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
+            ElegirDificultad(dif) { dif = it }
+            Text("Actividad", Modifier.padding(top = 12.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Activity.entries.forEach { x -> FilterChip(a == x.key, { a = x.key }, { Text(x.label) }) } }
+            BotonPrincipal({ onGuardar(n.trim(), d.trim(), a, dif) }, Modifier.fillMaxWidth().padding(vertical = 16.dp).height(54.dp), enabled = n.isNotBlank(), shape = RoundedCornerShape(16.dp)) { Text("Guardar cambios", style = MaterialTheme.typography.titleMedium) }
+        }
+    }
+}
+
+/** Denuncia de una ruta, un comentario o un perfil. Google Play la exige en las apps con contenido de usuarios. */
+@Composable
+fun Denunciar(tipo: String, id: String, onCerrar: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val motivos = listOf("Es peligroso o el trazado es falso", "Insultos o acoso", "Publicidad o spam", "Contenido sexual o violento", "Muestra datos privados de alguien", "Copia contenido de otra persona")
+    var m by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onCerrar, title = { Text("¿Qué pasa con ${when (tipo) { "trail" -> "esta ruta"; "comment" -> "este comentario"; else -> "este perfil" }}?") },
+        text = { Column { motivos.forEach { x -> Row(Modifier.fillMaxWidth().clickable { m = x }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { RadioButton(m == x, { m = x }); Text(x) } } } },
+        confirmButton = {
+            TextButton(enabled = m != null, onClick = {
+                scope.launch {
+                    val r = runCatching { Social.denunciar(tipo, id, m!!) }
+                    Toast.makeText(ctx, if (r.isSuccess) "Gracias. Lo revisaremos." else Social.explica(r.exceptionOrNull()!!), Toast.LENGTH_LONG).show()
+                    onCerrar()
+                }
+            }) { Text("Denunciar") }
+        },
+        dismissButton = { TextButton(onCerrar) { Text("Cancelar") } },
+    )
+}
+
+/** Diálogo para añadir la ruta a tus listas, quitarla o crear una nueva. */
 @Composable
 fun ListPickerDialog(trailId: Long, onDismiss: () -> Unit) {
     val repo = MaprogApp.instance.repo
     val scope = rememberCoroutineScope()
     val lists by repo.lists.lists().collectAsState(initial = emptyList())
-    var newName by remember { mutableStateOf("") }
-    val ctx = LocalContext.current
-
+    val en by repo.lists.listsOf(trailId).collectAsState(initial = emptyList())
+    var nueva by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Guardar en una lista") },
+        onDismissRequest = onDismiss, title = { Text("Mis listas") },
         text = {
             Column {
                 lists.forEach { l: ListEntity ->
-                    Text(
-                        "📁 ${l.name}",
-                        Modifier.fillMaxWidth().clickable {
-                            scope.launch {
-                                repo.lists.add(ListEntryEntity(l.id, trailId))
-                                Toast.makeText(ctx, "Añadida a «${l.name}»", Toast.LENGTH_SHORT).show()
-                                onDismiss()
-                            }
-                        }.padding(vertical = 10.dp),
-                    )
+                    val si = l.id in en
+                    fun cambia() { scope.launch { if (si) repo.lists.remove(l.id, trailId) else repo.lists.add(ListEntryEntity(l.id, trailId)) } }
+                    Row(Modifier.fillMaxWidth().clickable { cambia() }, verticalAlignment = Alignment.CenterVertically) { Checkbox(si, { cambia() }); Text(l.name, style = MaterialTheme.typography.bodyLarge) }
                 }
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("Nueva lista") }, singleLine = true)
+                OutlinedTextField(nueva, { nueva = it.take(60) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Nueva lista") }, placeholder = { Text("Pirineos 2027") }, singleLine = true,
+                    trailingIcon = { IconButton({ scope.launch { repo.lists.add(ListEntryEntity(repo.lists.insert(ListEntity(name = nueva.trim())), trailId)); nueva = "" } }, enabled = nueva.isNotBlank()) { Icon(Icons.Filled.Add, "Crear lista") } })
             }
         },
-        confirmButton = {
-            TextButton(enabled = newName.isNotBlank(), onClick = {
-                scope.launch {
-                    val id = repo.lists.insert(ListEntity(name = newName.trim()))
-                    repo.lists.add(ListEntryEntity(id, trailId))
-                    Toast.makeText(ctx, "Añadida a «${newName.trim()}»", Toast.LENGTH_SHORT).show()
-                    onDismiss()
-                }
-            }) { Text("Crear y añadir") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        confirmButton = { TextButton(onDismiss) { Text("Hecho") } },
     )
-}
-
-/** Recuadro con un dato clave de la ruta (distancia, desnivel, tiempo). */
-@Composable
-private fun DatoClave(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(vertical = 10.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
 }

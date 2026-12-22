@@ -10,6 +10,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
@@ -71,6 +72,8 @@ data class RemoteTrail(
     @SerialName("cover_page") val coverPage: String? = null,
 ) {
     val official: Boolean get() = source != "user"
+    /** «Moclín, Granada» */
+    val lugar: String? get() = listOfNotNull(town, province).distinct().joinToString(", ").ifEmpty { null }
 }
 
 /** Pueblo o ciudad (para el filtro "Cerca de"). */
@@ -139,6 +142,21 @@ data class Follow(@SerialName("follower_id") val followerId: String, @SerialName
 @Serializable
 data class ProfileUpdate(val bio: String)
 
+@Serializable
+data class TrailUpdate(val name: String, val description: String, val activity: String, val difficulty: Int)
+
+@Serializable
+data class NewReport(
+    @SerialName("reporter_id") val reporterId: String,
+    /** "trail", "comment" o "profile" */
+    val kind: String,
+    @SerialName("target_id") val targetId: String,
+    val reason: String,
+)
+
+@Serializable
+data class Block(@SerialName("blocker_id") val blockerId: String, @SerialName("blocked_id") val blockedId: String)
+
 /** Filtros del buscador de Explora. */
 data class SearchQuery(
     val text: String = "",
@@ -158,6 +176,8 @@ data class SearchQuery(
     /** "Cerca de": pueblo elegido y radio en km */
     val near: Place? = null,
     val radiusKm: Int = 15,
+    /** [near] es la posición del usuario, no un pueblo elegido en los filtros */
+    val nearMe: Boolean = false,
     val sort: Sort = Sort.POPULAR,
     /** límites del mapa: sur, oeste, norte, este (opción "Buscar al mover el mapa") */
     val bbox: DoubleArray? = null,
@@ -166,7 +186,7 @@ data class SearchQuery(
 )
 
 enum class Sort(val label: String) {
-    POPULAR("Más populares"), TRAILRANK("Mejor puntuadas"), RECENT("Más recientes"),
+    NEAREST("Más cercanas"), POPULAR("Más populares"), TRAILRANK("Mejor puntuadas"), RECENT("Más recientes"),
     SHORTEST("Más cortas"), LONGEST("Más largas"), EASIEST("Más fáciles"),
 }
 
@@ -196,7 +216,7 @@ object Spain {
 }
 
 /**
- * Toda la parte social de Maprog contra Supabase (Auth + Postgres + Storage).
+ * Toda la parte social de Ivaruta contra Supabase (Auth + Postgres + Storage).
  * Si la app se compila sin claves, [enabled] es false y la app funciona solo en local.
  */
 object Social {
@@ -215,6 +235,22 @@ object Social {
     // ---------- Cuenta ----------
 
     fun currentUserId(): String? = client?.auth?.currentUserOrNull()?.id
+    /** Mensaje para el usuario a partir de un error de red o del servidor. */
+    fun explica(e: Throwable): String {
+        val m = e.message.orEmpty()
+        return when {
+            e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException ||
+                "Unable to resolve host" in m || "timeout" in m.lowercase() || "HTTP request to" in m -> "No hay conexión con el servidor. Comprueba tu cobertura y vuelve a intentarlo."
+            "PGRST202" in m || "PGRST205" in m || "Could not find" in m -> "Esta función todavía no está disponible. Escríbenos a yo@ivarrado.me y lo hacemos nosotros."
+            "row-level security" in m -> "No tienes permiso para hacer esto."
+            "demasiad" in m -> m.lineSequence().first()
+            m.isBlank() -> "Ha fallado algo. Vuelve a intentarlo."
+            "Invalid login credentials" in m || "invalid_credentials" in m -> "El correo o la contraseña no son correctos."
+            // Lo técnico no le sirve a quien usa la app: se queda en el registro
+            else -> "Ha fallado algo. Vuelve a intentarlo dentro de un momento.".also { android.util.Log.w("Ivaruta", e) }
+        }
+    }
+
     fun currentEmail(): String? = client?.auth?.currentUserOrNull()?.email
 
     suspend fun signUp(email: String, password: String, username: String) {
@@ -232,7 +268,50 @@ object Social {
         }
     }
 
-    suspend fun signOut() { client?.auth?.signOut() }
+    suspend fun signOut() { bloqueados = emptySet(); client?.auth?.signOut() }
+
+    /** Manda un correo con un enlace para elegir otra contraseña (se abre ivaruta.app). */
+    suspend fun recuperarClave(email: String) { c().auth.resetPasswordForEmail(email) }
+
+    /**
+     * Borra la cuenta y todo lo publicado: rutas, comentarios, aplausos y fotos.
+     * Las rutas guardadas en el móvil no se tocan.
+     */
+    suspend fun borrarCuenta() {
+        val uid = currentUserId() ?: error("Inicia sesión")
+        val bucket = c().storage.from("photos")
+        while (true) {
+            val fotos = bucket.list(uid) { limit = 100 }.map { "$uid/${it.name}" }
+            if (fotos.isEmpty()) break
+            bucket.delete(fotos)
+        }
+        c().postgrest.rpc("borrar_mi_cuenta")
+        runCatching { signOut() }
+    }
+
+    // ---------- Moderación ----------
+
+    /** Personas que has bloqueado: no ves sus rutas ni sus comentarios. */
+    @Volatile var bloqueados: Set<String> = emptySet()
+        private set
+
+    suspend fun cargaBloqueados() {
+        val uid = currentUserId() ?: return
+        bloqueados = c().from("blocks").select { filter { eq("blocker_id", uid) } }.decodeList<Block>().map { it.blockedId }.toSet()
+    }
+
+    suspend fun bloquear(userId: String, si: Boolean) {
+        val uid = currentUserId() ?: error("Inicia sesión para bloquear a alguien")
+        if (si) c().from("blocks").insert(Block(uid, userId))
+        else c().from("blocks").delete { filter { eq("blocker_id", uid); eq("blocked_id", userId) } }
+        bloqueados = if (si) bloqueados + userId else bloqueados - userId
+    }
+
+    /** Denuncia un contenido para que se revise. */
+    suspend fun denunciar(tipo: String, id: String, motivo: String) {
+        val uid = currentUserId() ?: error("Inicia sesión para denunciar un contenido")
+        c().from("reports").insert(NewReport(uid, tipo, id, motivo.take(500)))
+    }
 
     suspend fun profile(userId: String): Profile? =
         c().from("profiles").select { filter { eq("id", userId) } }.decodeSingleOrNull<Profile>()
@@ -244,17 +323,28 @@ object Social {
 
     // ---------- Explora ----------
 
-    suspend fun search(q: SearchQuery, limit: Long = 60): List<RemoteTrail> {
-        val followed = if (q.followedOnly) following(currentUserId() ?: return emptyList()) else null
-        if (followed != null && followed.isEmpty()) return emptyList()
-        return c().from("trail_feed").select {
-            filter {
-                if (q.text.isNotBlank()) {
-                    // El texto se busca en el nombre, la referencia (GR 7, PR-A 23…), el pueblo y la provincia
-                    val t = "%${q.text.trim()}%"
-                    or {
-                        ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t)
-                    }
+    /** Una página de resultados. [quedan]: hay más rutas detrás. */
+    data class Pagina(val rutas: List<RemoteTrail>, val quedan: Boolean)
+
+    const val POR_PAGINA = 40
+
+    suspend fun search(q: SearchQuery, limit: Long = POR_PAGINA.toLong()): List<RemoteTrail> = pagina(q, 0, limit.toInt()).rutas
+
+    suspend fun pagina(q: SearchQuery, desde: Int = 0, cuantas: Int = POR_PAGINA): Pagina {
+        val followed = if (q.followedOnly) following(currentUserId() ?: return Pagina(emptyList(), false)) else null
+        if (followed != null && followed.isEmpty()) return Pagina(emptyList(), false)
+        // Por cercanía ordena el móvil: se pide la zona entera de una vez
+        val porCercania = q.near != null && q.sort == Sort.NEAREST
+        val list = c().from("trail_feed").select {
+            // Todo va dentro de un único «and»: fuera de él, la librería solo envía la primera condición de cada
+            // columna. «latitud >= a» y «latitud <= b» se quedaba en la primera, y «Cerca de», el mapa y los
+            // filtros con mínimo y máximo devolvían rutas de toda España.
+            filter { and {
+                gte("distance_m", 0.0) // siempre se cumple: un «and» vacío daría error
+                // Cada palabra tiene que estar en el nombre, la matrícula (GR 7, PR-A 23…), el pueblo o la provincia
+                com.iparsan.maprog.util.Nombres.palabras(q.text).forEach { w ->
+                    val t = com.iparsan.maprog.util.Nombres.patron(w)
+                    or { ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t) }
                 }
                 if (q.activities.isNotEmpty()) isIn("activity", q.activities.toList())
                 q.minDistanceKm?.let { gte("distance_m", it * 1000.0) }
@@ -263,7 +353,7 @@ object Social {
                 q.maxElevGainM?.let { lte("elev_gain_m", it.toDouble()) }
                 q.maxHours?.let { lte("total_time_s", it * 3600L) }
                 if (q.onlyCircular) eq("circular", true)
-                // trail_kind (vista trail_feed): GR, PR, SL o USUARIO
+                // trail_kind (campo calculado de trail_feed): GR, PR, SL o USUARIO
                 if (q.trailKinds.isNotEmpty()) isIn("trail_kind", q.trailKinds.toList())
                 // Zona: provincias elegidas + todas las provincias de las comunidades en las que no se ha elegido ninguna
                 if (q.provinces.isNotEmpty()) {
@@ -273,7 +363,7 @@ object Social {
                     isIn("province", todas.toList())
                 } else if (q.communities.isNotEmpty()) isIn("community", q.communities.toList())
                 q.near?.let { p ->
-                    // Caja alrededor del pueblo: 1° de latitud ≈ 111 km
+                    // Caja alrededor del punto: 1° de latitud ≈ 111 km
                     val dLat = q.radiusKm / 111.0
                     val dLon = q.radiusKm / (111.0 * kotlin.math.cos(Math.toRadians(p.lat)))
                     gte("start_lat", p.lat - dLat); lte("start_lat", p.lat + dLat)
@@ -281,29 +371,43 @@ object Social {
                 }
                 q.authorId?.let { eq("user_id", it) }
                 followed?.let { isIn("user_id", it) }
-                q.bbox?.let { b ->
+                if (q.near == null) q.bbox?.let { b ->
                     gte("start_lat", b[0]); lte("start_lat", b[2])
                     gte("start_lon", b[1]); lte("start_lon", b[3])
                 }
-            }
+            } }
             when (q.sort) {
-                Sort.POPULAR -> order("claps_count", Order.DESCENDING)
+                Sort.NEAREST, Sort.POPULAR -> { order("claps_count", Order.DESCENDING); order("trail_rank", Order.DESCENDING) }
                 Sort.TRAILRANK -> order("trail_rank", Order.DESCENDING)
                 Sort.RECENT -> order("created_at", Order.DESCENDING)
                 Sort.SHORTEST -> order("distance_m", Order.ASCENDING)
                 Sort.LONGEST -> order("distance_m", Order.DESCENDING)
-                Sort.EASIEST -> order("difficulty", Order.ASCENDING)
+                Sort.EASIEST -> { order("difficulty", Order.ASCENDING); order("distance_m", Order.ASCENDING) }
             }
-            limit(limit)
-        }.decodeList<RemoteTrail>().let { list ->
-            // Con "Cerca de", se quitan las esquinas de la caja y se ordena por cercanía si no hay otro orden
-            val p = q.near ?: return@let list
-            val inRadius = list.filter { distKm(p.lat, p.lon, it.startLat, it.startLon) <= q.radiusKm }
-            if (q.sort == Sort.POPULAR) inRadius.sortedBy { distKm(p.lat, p.lon, it.startLat, it.startLon) } else inRadius
-        }
+            // Desempate fijo: sin él, al pedir la página siguiente se repetían o faltaban rutas
+            order("id", Order.ASCENDING)
+            if (porCercania) limit(1000) else range(desde.toLong(), desde.toLong() + cuantas) // una de más, para saber si quedan
+        }.decodeList<RemoteTrail>().filter { it.userId == null || it.userId !in bloqueados }
+        val p = q.near ?: return Pagina(list.take(cuantas), list.size > cuantas)
+        // Con «Cerca de», se quitan las esquinas de la caja
+        val dentro = list.filter { distKm(p.lat, p.lon, it.startLat, it.startLon) <= q.radiusKm }
+        if (!porCercania) return Pagina(dentro.take(cuantas), list.size > cuantas)
+        val orden = dentro.sortedBy { distKm(p.lat, p.lon, it.startLat, it.startLon) }
+        return Pagina(orden.drop(desde).take(cuantas), orden.size > desde + cuantas)
     }
 
-    private fun distKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    /** Las rutas que empiezan más cerca de ti, ampliando el radio hasta reunir unas cuantas. */
+    suspend fun cercaDe(lat: Double, lon: Double, minimo: Int = 12): Pair<List<RemoteTrail>, Int> {
+        val aqui = Place(0, "tu posición", lat, lon)
+        var ultimo = emptyList<RemoteTrail>()
+        for (r in listOf(15, 40, 100)) {
+            ultimo = pagina(SearchQuery(near = aqui, radiusKm = r, nearMe = true, sort = Sort.NEAREST)).rutas
+            if (ultimo.size >= minimo) return ultimo to r
+        }
+        return ultimo to 100
+    }
+
+    fun distKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = Math.PI / 180
         val h = Math.sin((lat2 - lat1) * r / 2).let { it * it } +
             Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin((lon2 - lon1) * r / 2).let { it * it }
@@ -314,7 +418,7 @@ object Social {
     suspend fun places(text: String): List<Place> {
         if (text.trim().length < 2) return emptyList()
         return c().from("places").select {
-            filter { ilike("name", "%${text.trim()}%") }
+            filter { ilike("name", com.iparsan.maprog.util.Nombres.patron(text.trim().filter { it.isLetterOrDigit() || it in " -'" })) }
             order("kind", Order.ASCENDING) // city, town, village
             limit(15)
         }.decodeList<Place>()
@@ -334,12 +438,16 @@ object Social {
         val uid = currentUserId() ?: error("Inicia sesión")
         val path = "$uid/${System.currentTimeMillis()}_$name"
         val bucket = c().storage.from("photos")
-        bucket.upload(path, bytes) { upsert = true }
+        bucket.upload(path, bytes) // el nombre lleva la hora: nunca pisa otra foto
         return bucket.publicUrl(path)
     }
 
     suspend fun uploadTrail(t: NewTrail): String =
         c().from("trails").insert(t) { select(io.github.jan.supabase.postgrest.query.Columns.list("id")) }.decodeSingle<IdOnly>().id
+
+    suspend fun updateTrail(id: String, name: String, description: String, activity: String, difficulty: Int) {
+        c().from("trails").update(TrailUpdate(name, description, activity, difficulty)) { filter { eq("id", id) } }
+    }
 
     suspend fun deleteTrail(id: String) { c().from("trails").delete { filter { eq("id", id) } } }
 
@@ -349,7 +457,9 @@ object Social {
         c().from("comment_feed").select {
             filter { eq("trail_id", trailId) }
             order("created_at", Order.ASCENDING)
-        }.decodeList<Comment>()
+        }.decodeList<Comment>().filter { it.userId !in bloqueados }
+
+    suspend fun deleteComment(id: String) { c().from("comments").delete { filter { eq("id", id) } } }
 
     suspend fun addComment(trailId: String, text: String) {
         val uid = currentUserId() ?: error("Inicia sesión para comentar")
@@ -399,7 +509,7 @@ object Social {
 
     suspend fun searchPeople(text: String): List<Profile> =
         c().from("profiles").select {
-            filter { ilike("username", "%${text.trim()}%") }
+            filter { ilike("username", "%" + text.trim().filter { it.isLetterOrDigit() || it in "._" } + "%") }
             limit(30)
         }.decodeList<Profile>()
 }

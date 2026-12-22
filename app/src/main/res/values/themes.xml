@@ -1,6 +1,11 @@
 <resources>
-    <style name="Theme.Maprog" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">@color/maprog_green</item>
-        <item name="android:windowBackground">@android:color/white</item>
+    <style name="Theme.Ivaruta" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+    <!-- Pantalla de arranque: el símbolo sobre el color de la marca -->
+    <style name="Theme.Ivaruta.Arranque" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/pinsapo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Ivaruta</item>
     </style>
 </resources>

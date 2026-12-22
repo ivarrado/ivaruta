@@ -3,539 +3,433 @@ package com.iparsan.maprog.ui.record
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
+import android.content.Intent
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Looper
+import android.provider.Settings
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AddLocationAlt
+import androidx.compose.material.icons.filled.AreaChart
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.GpsNotFixed
+import androidx.compose.material.icons.filled.GpsOff
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.iparsan.maprog.ui.components.BotonPrincipal
 import com.iparsan.maprog.MaprogApp
+import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.recording.RecState
 import com.iparsan.maprog.recording.RecStatus
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
+import com.iparsan.maprog.recording.SenalGps
 import com.iparsan.maprog.remote.Social
-import com.iparsan.maprog.ui.components.ElevationProfile
-import com.iparsan.maprog.ui.components.MapPrefs
-import com.iparsan.maprog.ui.components.MapLine
-import com.iparsan.maprog.ui.components.OsmMap
-import com.iparsan.maprog.ui.components.Stat
-import com.iparsan.maprog.ui.components.startEndPins
-import com.iparsan.maprog.ui.components.trackLine
-import com.iparsan.maprog.ui.components.waypointPins
-import com.iparsan.maprog.ui.theme.MaprogGreen
-import com.iparsan.maprog.ui.theme.RecRed
+import com.iparsan.maprog.ui.components.*
+import com.iparsan.maprog.ui.theme.Granada
+import com.iparsan.maprog.ui.theme.Pinsapo
+import com.iparsan.maprog.util.TrackPt
+import com.iparsan.maprog.ui.theme.Retama
+import com.iparsan.maprog.ui.theme.TrackPropio
+import com.iparsan.maprog.util.*
 import com.iparsan.maprog.util.Activity
-import com.iparsan.maprog.util.Difficulty
-import com.iparsan.maprog.util.Fmt
-import com.iparsan.maprog.util.WaypointTypes
-import com.iparsan.maprog.util.Wpt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecordScreen(onSaved: (Long) -> Unit) {
     val ctx = LocalContext.current
-    val rec by Recorder.state.collectAsState()
+    val rec by Recorder.state.collectAsStateWithLifecycle()
+    val aj by Ajustes.estado.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val repo = MaprogApp.instance.repo
 
-    var hasPermission by remember { mutableStateOf(hasLocationPermission(ctx)) }
-    var preview by remember { mutableStateOf<Location?>(null) }
-    val layer = MapPrefs.layer
-    var showElevation by remember { mutableStateOf(false) }
-    var showWaypoint by remember { mutableStateOf(false) }
-    var showSave by remember { mutableStateOf(false) }
-    var followMe by remember { mutableStateOf(true) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var permiso by remember { mutableStateOf(Ubicacion.precisa(ctx)) }
+    var negado by remember { mutableStateOf(false) }
+    var previa by remember { mutableStateOf<Location?>(null) }
+    var verPerfil by remember { mutableStateOf(false) }
+    var verPunto by remember { mutableStateOf(false) }
+    var verGuardar by remember { mutableStateOf(false) }
+    var verEmergencia by remember { mutableStateOf(false) }
+    var centrar by remember { mutableStateOf(true) }
+    var senalado by remember { mutableStateOf<TrackPt?>(null) }
+    var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        hasPermission = hasLocationPermission(ctx)
-        if (!hasPermission) Toast.makeText(ctx, "Maprog necesita la ubicación para grabar rutas", Toast.LENGTH_LONG).show()
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasPermission) permLauncher.launch(permissionsToAsk())
+    val pide = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permiso = Ubicacion.precisa(ctx); negado = !permiso
     }
     // Reloj de la pantalla
     LaunchedEffect(rec.status) {
-        while (rec.status == RecStatus.RECORDING) { now = System.currentTimeMillis(); delay(1000) }
-        now = System.currentTimeMillis()
+        while (rec.status == RecStatus.RECORDING) { ahora = System.currentTimeMillis(); delay(1000) }
+        ahora = System.currentTimeMillis()
+    }
+    // La pantalla se queda encendida mientras grabas, si así se ha elegido en Ajustes
+    val ventana = LocalActivity.current?.window
+    DisposableEffect(rec.active, aj.pantallaEncendida) {
+        val si = rec.active && aj.pantallaEncendida
+        if (si) ventana?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { ventana?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
     // Posición antes de empezar a grabar (cuando ya graba, la da el servicio)
-    if (hasPermission && !rec.active) PreviewLocation { preview = it }
+    if (permiso && !rec.active) PosicionPrevia { previa = it }
 
-    val lat = if (rec.active) rec.lastLat else preview?.latitude ?: rec.lastLat
-    val lon = if (rec.active) rec.lastLon else preview?.longitude ?: rec.lastLon
+    val lat = if (rec.active) rec.lastLat else previa?.latitude ?: rec.lastLat
+    val lon = if (rec.active) rec.lastLon else previa?.longitude ?: rec.lastLon
     val follow = rec.follow
 
-    Box(Modifier.fillMaxSize()) {
-        val lines = buildList {
-            if (follow != null) add(trackLine(follow.points, com.iparsan.maprog.ui.theme.TrackOrange.toArgb(), 12f))
-            if (rec.points.size >= 2) add(MapLine(rec.points, MaprogGreen.toArgb(), 9f))
-        }
-        OsmMap(
-            modifier = Modifier.fillMaxSize(),
-            layer = layer,
-            lines = lines,
-            pins = (follow?.let { startEndPins(it.points) + waypointPins(it.waypoints) } ?: emptyList()) + waypointPins(rec.waypoints),
-            myLat = lat, myLon = lon,
-            follow = followMe && lat != null,
-            fitTo = if (!rec.active) follow?.points else null,
-            showCompass = true,
-            initialCenter = if (lat != null && lon != null) GeoPoint(lat, lon) else GeoPoint(37.05, -3.35),
-            initialZoom = if (lat != null) 15.0 else 11.0,
-        )
-
-        // ---- Barra superior de datos ----
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-            if (rec.active) {
-                Surface(tonalElevation = 4.dp, shadowElevation = 4.dp) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Stat("Tiempo", Fmt.duration(rec.elapsedMs(now) / 1000), Modifier.weight(1f), big = true)
-                        Stat("Distancia", Fmt.km(rec.stats.distanceM), Modifier.weight(1f), big = true)
-                        Stat("Desnivel +", Fmt.m(rec.stats.elevGainM), Modifier.weight(1f), big = true)
-                    }
-                }
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Stat("Velocidad", Fmt.speed(rec.speedKmh), Modifier.weight(1f))
-                        Stat("Altitud", Fmt.m(rec.lastEle), Modifier.weight(1f))
-                        Stat("Precisión GPS", "±${rec.accuracyM.toInt()} m", Modifier.weight(1f))
-                    }
+    Column(Modifier.fillMaxSize()) {
+        // ---- Datos ----
+        if (rec.active) PanelDatos(rec, ahora) else Spacer(Modifier.fillMaxWidth().background(Pinsapo).statusBarsPadding())
+        if (rec.active) AvisoRuta(rec)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Fuera de la ruta: una línea amarilla hasta el punto por el que volver a ella
+            val vuelta = rec.avance.takeIf { rec.active && it.fuera && it.cercanoLat != null && lat != null && lon != null }?.let { listOf(TrackPt(lat!!, lon!!), TrackPt(it.cercanoLat!!, it.cercanoLon!!)) }
+            val lineas = remember(follow?.points, rec.points, vuelta) {
+                buildList {
+                    if (follow != null) add(trackLine(follow.points))
+                    if (rec.points.size >= 2) add(MapLine(rec.points, TrackPropio.toArgb(), 4f))
+                    if (vuelta != null) add(MapLine(vuelta, Retama.toArgb(), 5f, discontinua = true))
                 }
             }
-            if (follow != null) FollowBanner(rec)
-            if (rec.status == RecStatus.PAUSED) {
-                Text("⏸ Grabación en pausa", Modifier.fillMaxWidth().background(Color(0xCC000000)).padding(6.dp),
-                    color = Color.White, fontWeight = FontWeight.Bold)
+            val pines = remember(follow?.points, follow?.waypoints, rec.waypoints, senalado) {
+                (follow?.let { startEndPins(it.points) + waypointPins(it.waypoints) } ?: emptyList()) + waypointPins(rec.waypoints) +
+                    listOfNotNull(senalado?.let { MapPin(it.lat, it.lon, "", Marca.Lupa) })
             }
-        }
-
-        // ---- Controles del mapa ----
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.iparsan.maprog.ui.components.LayerPicker()
-            SmallFloatingActionButton(onClick = { followMe = !followMe }) {
-                Text(if (followMe) "🎯" else "📍")
+            OsmMap(
+                Modifier.fillMaxSize(), layer = MapPrefs.layer, lines = lineas, pins = pines, myLat = lat, myLon = lon, rumbo = if (rec.active) rec.rumbo else null,
+                follow = centrar && lat != null && (rec.active || follow == null), fitTo = if (!rec.active) follow?.points else null, showCompass = false,
+                initialCenter = if (lat != null && lon != null) GeoPoint(lat, lon) else GeoPoint(40.2, -3.7), initialZoom = if (lat != null) 15.5 else 6.3,
+                onArrastre = { centrar = false },
+            )
+            Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LayerPicker()
+                BotonMapa(Icons.Filled.MyLocation, "Centrar en mi posición", activo = centrar) { centrar = true }
             }
-        }
-
-        // ---- Panel inferior ----
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            AnimatedVisibility(showElevation && rec.active) {
-                Surface(tonalElevation = 3.dp) {
-                    ElevationProfile(
-                        follow?.points ?: rec.points,
-                        Modifier.padding(10.dp),
-                        progressIndex = if (follow != null) rec.followIndex else null,
-                    )
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 44.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (rec.active) BotonMapa(if (aj.voz) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff, if (aj.voz) "Quitar la voz" else "Activar la voz") {
+                    Ajustes.cambia { it.copy(voz = !it.voz) }
+                    Toast.makeText(ctx, if (aj.voz) "Voz desactivada" else "Te avisará por voz de los desvíos y cada kilómetro", Toast.LENGTH_SHORT).show()
+                }
+                if (rec.active || lat != null) Surface(onClick = { verEmergencia = true }, shape = CircleShape, color = Color(0xFFB3261E), contentColor = Color.White, shadowElevation = 3.dp, modifier = Modifier.size(46.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Sos, "Emergencia", Modifier.size(26.dp)) }
                 }
             }
-            Surface(tonalElevation = 6.dp, shadowElevation = 8.dp) {
-                if (!rec.active) {
-                    IdleControls(
-                        hasPermission = hasPermission,
-                        followName = follow?.name,
-                        onRemoveFollow = { Recorder.setFollow(null) },
-                        onAskPermission = { permLauncher.launch(permissionsToAsk()) },
-                        onStart = {
-                            Recorder.start()
-                            RecordingService.start(ctx)
-                        },
-                    )
-                } else {
-                    Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        // Botón rojo de pausa abajo a la izquierda
-                        FilledIconButton(
-                            onClick = { if (rec.status == RecStatus.RECORDING) Recorder.pause() else Recorder.resume() },
-                            modifier = Modifier.size(60.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = if (rec.status == RecStatus.RECORDING) RecRed else MaprogGreen),
-                        ) {
-                            Icon(if (rec.status == RecStatus.RECORDING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (rec.status == RecStatus.RECORDING) "Pausar" else "Reanudar", tint = Color.White, modifier = Modifier.size(32.dp))
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconButton(onClick = { showWaypoint = true }) { Icon(Icons.Filled.AddLocationAlt, "Waypoint", modifier = Modifier.size(30.dp)) }
-                            Text("Waypoint", fontSize = 11.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconButton(onClick = { showElevation = !showElevation }) { Icon(Icons.Filled.ShowChart, "Elevación", modifier = Modifier.size(30.dp)) }
-                            Text("Elevación", fontSize = 11.sp)
-                        }
-                        Button(onClick = { Recorder.pause(); showSave = true }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseSurface)) {
-                            Icon(Icons.Filled.Stop, null); Spacer(Modifier.width(4.dp)); Text("Finalizar")
-                        }
+            if (rec.active && rec.senal != SenalGps.BUENA || !rec.active && permiso) EstadoGps(rec, previa, Modifier.align(Alignment.TopStart).padding(12.dp))
+        }
+        // ---- Controles ----
+        Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+            if (!rec.active) Preparar(
+                permiso, negado, follow?.name,
+                onPermiso = {
+                    if (negado) ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)))
+                    else pide.launch(permisos())
+                },
+                onEmpezar = {
+                    if (!Ubicacion.encendida(ctx)) {
+                        Toast.makeText(ctx, "Enciende la ubicación del móvil para grabar", Toast.LENGTH_LONG).show()
+                        runCatching { ctx.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                    } else { centrar = true; Recorder.start(); RecordingService.start(ctx) }
+                },
+            ) else Column {
+                AnimatedVisibility(verPerfil) {
+                    val datos = remember(follow?.points ?: (rec.points.size / 10)) { DatosPerfil(follow?.points ?: rec.points) }
+                    PerfilElevacion(datos, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), alto = 96.dp, progresoM = if (follow != null && rec.avance.empezada) rec.avance.recorridoM else null, leyenda = false) { senalado = it }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    BotonAccion(Icons.Filled.AddLocationAlt, "Punto") { verPunto = true }
+                    BotonAccion(Icons.Filled.AreaChart, "Perfil", verPerfil) { verPerfil = !verPerfil }
+                    val grabando = rec.status == RecStatus.RECORDING
+                    Surface(
+                        onClick = { if (grabando) Recorder.pause() else Recorder.resume() }, shape = CircleShape, modifier = Modifier.size(74.dp),
+                        color = if (grabando) Granada else TrackPropio, contentColor = Color.White,
+                    ) { Box(contentAlignment = Alignment.Center) { Icon(if (grabando) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (grabando) "Pausar" else "Reanudar", Modifier.size(38.dp)) } }
+                    BotonAccion(Icons.Filled.SwapHoriz, if (follow != null) "Invertir" else "Volver") {
+                        if (follow != null) { Recorder.reverseFollow(); Toast.makeText(ctx, "Ruta en sentido contrario", Toast.LENGTH_SHORT).show() }
+                        else if (Recorder.volverAlInicio()) Toast.makeText(ctx, "Sigue la línea para volver al inicio", Toast.LENGTH_LONG).show()
+                        else Toast.makeText(ctx, "Aún no has recorrido nada", Toast.LENGTH_SHORT).show()
                     }
+                    BotonAccion(Icons.Filled.Stop, "Terminar") { Recorder.pause(); verGuardar = true }
                 }
             }
         }
     }
 
-    if (showWaypoint) {
-        WaypointDialog(
-            onDismiss = { showWaypoint = false },
-            onSave = { w ->
-                val la = rec.lastLat; val lo = rec.lastLon
-                if (la == null || lo == null) {
-                    Toast.makeText(ctx, "Esperando señal GPS…", Toast.LENGTH_SHORT).show()
-                } else {
-                    Recorder.addWaypoint(w.copy(lat = la, lon = lo, ele = rec.lastEle))
-                    Toast.makeText(ctx, "Waypoint añadido", Toast.LENGTH_SHORT).show()
-                }
-                showWaypoint = false
-            },
-        )
-    }
-
-    if (showSave) {
-        SaveDialog(
-            rec = rec,
-            onResume = { showSave = false; Recorder.resume() },
-            onDiscard = {
-                showSave = false
-                RecordingService.stop(ctx)
-                Recorder.reset()
-                Recorder.setFollow(null)
-            },
-            onSave = { name, desc, difficulty, isPublic ->
-                showSave = false
-                val points = rec.points
-                val wpts = rec.waypoints
-                val activity = rec.activity
-                RecordingService.stop(ctx)
-                scope.launch {
-                    if (points.size < 2) {
-                        Toast.makeText(ctx, "La ruta es demasiado corta para guardarla", Toast.LENGTH_LONG).show()
-                        Recorder.reset(); return@launch
-                    }
-                    val id = repo.saveRecorded(name, desc, activity, difficulty, isPublic, points, wpts)
-                    Recorder.reset(); Recorder.setFollow(null)
-                    if (isPublic && Social.currentUserId() != null) {
-                        try { repo.upload(id); Toast.makeText(ctx, "Ruta guardada y publicada", Toast.LENGTH_SHORT).show() }
-                        catch (_: Exception) { Toast.makeText(ctx, "Guardada. Se subirá cuando haya cobertura.", Toast.LENGTH_LONG).show() }
-                    } else {
-                        Toast.makeText(ctx, "Ruta guardada en tu móvil", Toast.LENGTH_SHORT).show()
-                    }
+    if (rec.recuperada && !verGuardar) AlertDialog(
+        onDismissRequest = { Recorder.avisoRecuperadaVisto() },
+        title = { Text("Hemos recuperado tu grabación") },
+        text = { Text("La app se cerró con una ruta a medias: ${Fmt.kmExacto(rec.stats.distanceM)} y ${rec.points.size} puntos. No se ha perdido nada.") },
+        confirmButton = { TextButton(onClick = { Recorder.avisoRecuperadaVisto(); Recorder.resume(); RecordingService.start(ctx) }) { Text("Seguir grabando") } },
+        dismissButton = { TextButton(onClick = { Recorder.pause(); Recorder.avisoRecuperadaVisto(); verGuardar = true }) { Text("Terminar y guardar") } },
+    )
+    if (verPunto) NuevoPunto(
+        onCerrar = { verPunto = false },
+        onGuardar = { w ->
+            val la = rec.lastLat; val lo = rec.lastLon
+            if (la == null || lo == null) Toast.makeText(ctx, "Todavía no hay señal de GPS. Espera un momento.", Toast.LENGTH_SHORT).show()
+            else { Recorder.addWaypoint(w.copy(lat = la, lon = lo, ele = rec.lastEle)); verPunto = false }
+        },
+    )
+    if (verEmergencia) Emergencia(lat, lon, if (rec.active) rec.lastEle.takeIf { rec.hayAltitud } else previa?.takeIf { it.hasAltitude() }?.let { it.altitude - Altimetro.aproximado(it.latitude, it.longitude) }, rec.accuracyM.takeIf { rec.active } ?: previa?.accuracy) { verEmergencia = false }
+    if (verGuardar) GuardarRuta(
+        rec,
+        onSeguir = { verGuardar = false; Recorder.resume(); RecordingService.start(ctx) },
+        onDescartar = { verGuardar = false; RecordingService.stop(ctx); Recorder.reset() },
+        onGuardar = { nombre, desc, dificultad, publica ->
+            scope.launch {
+                try {
+                    // Primero se guarda y solo después se borra el diario: si algo falla, la grabación sigue ahí
+                    val id = repo.saveRecorded(nombre, desc, rec.activity, dificultad, publica, rec.points, rec.waypoints, rec.stats, rec.elapsedMs() / 1000)
+                    verGuardar = false
+                    RecordingService.stop(ctx); Recorder.reset()
                     onSaved(id)
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun IdleControls(
-    hasPermission: Boolean,
-    followName: String?,
-    onRemoveFollow: () -> Unit,
-    onAskPermission: () -> Unit,
-    onStart: () -> Unit,
-) {
-    val rec by Recorder.state.collectAsState()
-    var menu by remember { mutableStateOf(false) }
-    val act = Activity.of(rec.activity)
-    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-        if (followName != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🧭 Ruta a seguir: ", fontWeight = FontWeight.Bold)
-                Text(followName, Modifier.weight(1f), maxLines = 1)
-                IconButton(onClick = onRemoveFollow) { Icon(Icons.Filled.Close, "Quitar ruta") }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("📳 Vibrar si me salgo más de", Modifier.weight(1f))
-                OffRouteLimitPicker(MaterialTheme.colorScheme.primary)
-            }
-        }
-        Box {
-            OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("${act.emoji}  ${act.label}  ▾")
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                Activity.entries.forEach { a ->
-                    DropdownMenuItem(text = { Text("${a.emoji}  ${a.label}") }, onClick = { Recorder.setActivity(a.key); menu = false })
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (!hasPermission) {
-            Button(onClick = onAskPermission, modifier = Modifier.fillMaxWidth().height(54.dp)) { Text("Permitir ubicación") }
-        } else {
-            Button(
-                onClick = onStart,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RecRed),
-            ) {
-                Icon(Icons.Filled.PlayArrow, null)
-                Spacer(Modifier.width(6.dp))
-                Text(if (followName != null) "Empezar a seguir" else "Empieza a grabar", fontSize = 17.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FollowBanner(rec: RecState) {
-    val f = rec.follow ?: return
-    val doneM = f.cumulative.getOrElse(rec.followIndex) { 0.0 }
-    val leftM = (f.cumulative.lastOrNull() ?: 0.0) - doneM
-    val off = rec.isOffRoute
-    Column(
-        Modifier.fillMaxWidth().background(if (off) RecRed else Color(0xE6FF6D00)).padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        // Lejos de la ruta sin haber empezado: no es «salirse», es que aún no has llegado al inicio
-        val farFromStart = off && doneM < 1 && rec.offRouteM > 1000
-        if (farFromStart) {
-            Text("📍 El inicio de la ruta está a ${Fmt.km(rec.offRouteM)}", color = Color.White, fontWeight = FontWeight.Bold)
-            f.points.firstOrNull()?.let { start ->
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                TextButton(onClick = {
-                    // Abre la app de mapas del móvil con indicaciones hasta el punto de salida
-                    val uri = Uri.parse("geo:0,0?q=${start.lat},${start.lon}(" + Uri.encode("Inicio: ${f.name}") + ")")
-                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
-                }) { Text("Cómo llegar al inicio", color = Color.White) }
-            }
-        } else if (off) {
-            Text("⚠️ Te has salido de la ruta (${Fmt.km(rec.offRouteM)})", color = Color.White, fontWeight = FontWeight.Bold)
-        } else {
-            Text("🧭 ${f.name}", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Recorrido ${Fmt.km(doneM)} · Faltan ${Fmt.km(leftM.coerceAtLeast(0.0))}", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            if (rec.followIndex == 0 && rec.lastLat != null && rec.offRouteM > 200) {
-                TextButton(onClick = { Recorder.reverseFollow() }) { Text("Invertir sentido", color = Color.White) }
-            }
-            OffRouteLimitPicker(Color.White, prefix = "📳 ")
-        }
-        rec.nearWaypoint?.let { Text("📍 Cerca de: $it", color = Color.White, fontSize = 13.sp) }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WaypointDialog(onDismiss: () -> Unit, onSave: (Wpt) -> Unit) {
-    val repo = MaprogApp.instance.repo
-    var type by remember { mutableStateOf("generic") }
-    var name by remember { mutableStateOf("") }
-    var desc by remember { mutableStateOf("") }
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var photoFile by remember { mutableStateOf<java.io.File?>(null) }
-    var pending by remember { mutableStateOf<Pair<java.io.File, Uri>?>(null) }
-
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val p = pending
-        if (ok && p != null) { photoFile = p.first; photoUri = p.second }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Nuevo waypoint") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    WaypointTypes.all.forEach { (k, label) ->
-                        FilterChip(selected = type == k, onClick = { type = k }, label = { Text(label, fontSize = 12.sp) })
+                    if (publica && Social.currentUserId() != null) MaprogApp.instance.enSegundoPlano {
+                        val r = runCatching { repo.upload(id) }
+                        val m = if (r.isSuccess) "Ruta publicada" else r.exceptionOrNull()?.message?.takeIf { "demasiado corta" in it } ?: "Guardada en el móvil. Se publicará cuando haya cobertura."
+                        Toast.makeText(ctx.applicationContext, m, Toast.LENGTH_LONG).show()
                     }
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "No se ha podido guardar: ${e.message}. Tu grabación sigue aquí, vuelve a intentarlo.", Toast.LENGTH_LONG).show()
                 }
-                OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
-                OutlinedTextField(desc, { desc = it }, label = { Text("Descripción (opcional)") })
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = {
-                    val p = repo.newPhotoFile()
-                    pending = p
-                    camera.launch(p.second)
-                }) { Text(if (photoUri != null) "📷 Foto añadida (repetir)" else "📷 Hacer foto") }
             }
         },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(Wpt(0.0, 0.0, 0.0, name.ifBlank { WaypointTypes.label(type).substringAfter(' ') }, type, desc,
-                    photoFile?.let { Uri.fromFile(it).toString() }))
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
+/** Tiempo, distancia y desnivel, grandes: se leen de un vistazo y con sol. */
 @Composable
-private fun SaveDialog(
-    rec: RecState,
-    onResume: () -> Unit,
-    onDiscard: () -> Unit,
-    onSave: (String, String, Int, Boolean) -> Unit,
-) {
-    val act = Activity.of(rec.activity)
-    var name by remember { mutableStateOf(rec.follow?.name ?: "${act.label} ${Fmt.date(System.currentTimeMillis())}") }
-    var desc by remember { mutableStateOf("") }
-    var difficulty by remember { mutableStateOf(2) }
-    var isPublic by remember { mutableStateOf(Social.enabled && Social.currentUserId() != null) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+private fun PanelDatos(rec: RecState, ahora: Long) {
+    FondoMarca(Modifier.fillMaxWidth(), intensidad = 0.07f) {
+        Column(Modifier.statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Dato("Distancia", Fmt.kmExacto(rec.stats.distanceM), Modifier.weight(1.15f), 44, Color.White)
+                Dato(if (rec.status == RecStatus.PAUSED) "En pausa" else "Tiempo", Fmt.duration(rec.elapsedMs(ahora) / 1000), Modifier.weight(1f), 44, if (rec.status == RecStatus.PAUSED) Retama else Color.White)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Dato("Subida", Fmt.m(rec.stats.elevGainM), Modifier.weight(1f), 24, Color.White)
+                Dato("Altitud", if (rec.hayAltitud) Fmt.m(rec.lastEle) else "–", Modifier.weight(1f), 24, Color.White)
+                val aPie = rec.activity in setOf("hiking", "trekking", "running", "trail_running", "walking", "mountaineering", "snowshoe")
+                if (aPie) Dato("Ritmo medio", Fmt.ritmo(rec.stats.movingTimeS, rec.stats.distanceM) ?: "–", Modifier.weight(1.2f), 24, Color.White)
+                else Dato("Velocidad", Fmt.speed(rec.speedKmh), Modifier.weight(1.2f), 24, Color.White)
+            }
+        }
+    }
+}
 
-    AlertDialog(
-        onDismissRequest = onResume,
-        title = { Text("Guardar ruta") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("${Fmt.km(rec.stats.distanceM)} · ↗ ${rec.stats.elevGainM.toInt()} m · ${Fmt.duration(rec.elapsedMs() / 1000)}", fontWeight = FontWeight.Bold)
-                OutlinedTextField(name, { name = it.take(120) }, label = { Text("Nombre de la ruta") }, singleLine = true)
-                OutlinedTextField(desc, { desc = it }, label = { Text("Descripción") }, minLines = 3)
-                Text("Dificultad técnica", Modifier.padding(top = 8.dp), fontWeight = FontWeight.Bold)
-                Difficulty.labels.forEachIndexed { i, l ->
-                    Row(Modifier.fillMaxWidth().clickable { difficulty = i + 1 }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = difficulty == i + 1, onClick = { difficulty = i + 1 })
-                        Text(l)
+/** Lo que falta de la ruta, y el aviso bien visible si te has salido. También la hora de anochecer cuando se acerca. */
+@Composable
+private fun AvisoRuta(rec: RecState) {
+    val ctx = LocalContext.current
+    val f = rec.follow
+    val ahora = System.currentTimeMillis()
+    // Ritmo real frente al teórico, para estimar a qué hora llegas
+    val quedaS = if (f != null) remember(rec.avance.indice, rec.stats.movingTimeS / 60) {
+        val teorico = Tiempo.estimado(rec.quedaM, rec.quedaSubidaM, rec.quedaBajadaM, rec.activity)
+        val hechoTeorico = Tiempo.estimado(rec.stats.distanceM, rec.stats.elevGainM, rec.stats.elevLossM, rec.activity)
+        val factor = if (hechoTeorico > 900) (rec.stats.movingTimeS.toDouble() / hechoTeorico).coerceIn(0.5, 2.0) else 1.0
+        (teorico * factor).toLong()
+    } else 0L
+    val noche = rec.lastLat?.let { la -> rec.lastLon?.let { lo -> remember((la * 10).toInt(), (lo * 10).toInt()) { Sol.hoy(la, lo)?.anocheceMs } } }
+
+    if (f != null) {
+        val fuera = rec.isOffRoute
+        val lejos = !rec.avance.empezada && rec.avance.cercanoLat != null
+        val fondo = if (fuera) Retama else MaterialTheme.colorScheme.surfaceContainer
+        val tinta = if (fuera) Color(0xFF201600) else MaterialTheme.colorScheme.onSurface
+        Row(Modifier.fillMaxWidth().background(fondo).padding(start = 18.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                when {
+                    lejos -> {
+                        Text("La ruta está a ${Fmt.km(rec.avance.desvioM)}", style = MaterialTheme.typography.titleMedium, color = tinta)
+                        Text(f.name, style = MaterialTheme.typography.bodySmall, color = tinta, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    fuera -> {
+                        val lado = rec.rumbo?.let { r -> if (rec.lastLat != null && rec.lastLon != null && rec.avance.cercanoLat != null) Seguidor.lado(r, TrackMath.bearing(rec.lastLat, rec.lastLon, rec.avance.cercanoLat, rec.avance.cercanoLon!!)) else null }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Filled.Warning, null, Modifier.size(20.dp), tint = tinta); Text("Te has salido de la ruta", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = tinta) }
+                        Text("Está a ${Fmt.km(rec.avance.desvioM)}" + (lado?.let { ", $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = tinta)
+                    }
+                    rec.avance.terminada -> Text("Has llegado al final de la ruta", style = MaterialTheme.typography.titleMedium, color = tinta)
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        Dato("Quedan", Fmt.km(rec.quedaM), tam = 22)
+                        Dato("Por subir", Fmt.m(rec.quedaSubidaM), tam = 22)
+                        if (quedaS > 0) Dato("Llegada", Fmt.horaCorta(ahora + quedaS * 1000), tam = 22)
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Pública", fontWeight = FontWeight.Bold)
-                        Text(
-                            if (!Social.enabled) "La comunidad no está configurada"
-                            else if (Social.currentUserId() == null) "Inicia sesión en Perfil para publicar"
-                            else "Otros podrán verla y seguirla",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                    Switch(checked = isPublic, onCheckedChange = { isPublic = it }, enabled = Social.enabled && Social.currentUserId() != null)
+            }
+            if (lejos) TextButton(onClick = {
+                val s = f.points.first()
+                val uri = Uri.parse("geo:0,0?q=${s.lat},${s.lon}(" + Uri.encode("Inicio: ${f.name}") + ")")
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure { Toast.makeText(ctx, "No hay ninguna app de mapas instalada", Toast.LENGTH_SHORT).show() }
+            }) { Text("Cómo llegar") }
+            IconButton(onClick = { Recorder.setFollow(null) }) { Icon(Icons.Filled.Close, "Dejar de seguir la ruta", tint = tinta) }
+        }
+    }
+    // Avisa si se va a hacer de noche: con ruta, si llegas después; sin ruta, cuando queda hora y media
+    if (noche != null && noche > ahora) {
+        val tarde = f != null && rec.avance.empezada && !rec.avance.terminada && ahora + quedaS * 1000 > noche - 15 * 60_000
+        if (tarde || noche - ahora < 90 * 60_000) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.WbTwilight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Text(if (tarde) "Anochece a las ${Fmt.horaCorta(noche)}, antes de que llegues" else "Anochece a las ${Fmt.horaCorta(noche)}. Queda ${Fmt.tiempo((noche - ahora) / 1000)} de luz",
+                Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
+        }
+    }
+}
+
+@Composable
+private fun EstadoGps(rec: RecState, previa: Location?, modifier: Modifier) {
+    val (icono, texto) = when {
+        rec.active && rec.senal == SenalGps.APAGADO -> Icons.Filled.GpsOff to "Ubicación apagada"
+        rec.active && rec.senal == SenalGps.DEBIL -> Icons.Filled.GpsNotFixed to "Señal débil"
+        rec.active -> Icons.Filled.GpsNotFixed to "Buscando GPS"
+        previa == null -> Icons.Filled.GpsNotFixed to "Buscando GPS"
+        previa.accuracy > 35 -> Icons.Filled.GpsNotFixed to "Precisión: ${previa.accuracy.toInt()} m"
+        else -> Icons.Filled.GpsFixed to "GPS listo"
+    }
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Pinsapo.copy(alpha = 0.88f)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icono, null, Modifier.size(17.dp), tint = if (icono == Icons.Filled.GpsFixed) Color(0xFF8FE3B0) else Retama)
+        Text(texto, Modifier.padding(start = 7.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun BotonAccion(icono: ImageVector, texto: String, activo: Boolean = false, onClick: () -> Unit) {
+    val c = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).widthIn(min = 58.dp).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icono, null, Modifier.size(27.dp), tint = c)
+        Text(texto, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelMedium, color = c)
+    }
+}
+
+/** Antes de empezar: actividad, ruta a seguir y el botón de grabar. */
+@Composable
+private fun Preparar(permiso: Boolean, negado: Boolean, ruta: String?, onPermiso: () -> Unit, onEmpezar: () -> Unit) {
+    val rec by Recorder.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 14.dp)) {
+        if (ruta != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Vas a seguir", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Nombres.de(ruta).titulo, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { Recorder.setFollow(null) }) { Icon(Icons.Filled.Close, "Quitar la ruta") }
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Avisarme si me salgo más de", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                ElegirDesvio()
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // La actividad elegida va la primera, para no tener que buscarla
+            Activity.entries.sortedByDescending { it.key == rec.activity }.forEach { a ->
+                val si = a.key == rec.activity
+                Surface(onClick = { Recorder.setActivity(a.key) }, shape = RoundedCornerShape(12.dp), color = if (si) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = if (si) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface) {
+                    Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(a.icono(), null, Modifier.size(21.dp)); Text(a.label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge) }
                 }
             }
-        },
-        confirmButton = { Button(onClick = { onSave(name.ifBlank { "Mi ruta" }, desc, difficulty, isPublic) }) { Text("Guardar") } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { confirmDiscard = true }) { Text("Descartar", color = RecRed) }
-                TextButton(onClick = onResume) { Text("Seguir grabando") }
-            }
-        },
-    )
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text("¿Descartar la grabación?") },
-            text = { Text("Se perderá el track que has grabado. No se puede deshacer.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onDiscard() }) { Text("Descartar", color = RecRed) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Cancelar") } },
-        )
+        }
+        Spacer(Modifier.height(14.dp))
+        if (!permiso) Column(Modifier.padding(horizontal = 18.dp)) {
+            Text(
+                if (negado) "Ivaruta no tiene permiso para usar la ubicación precisa. Actívalo en los ajustes del móvil para poder grabar."
+                else "Para dibujar tu recorrido, Ivaruta usa la ubicación precisa mientras grabas, también con la pantalla apagada. Nadie la ve si no publicas la ruta.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            BotonPrincipal(onPermiso, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(16.dp)) { Text(if (negado) "Abrir ajustes" else "Permitir ubicación", style = MaterialTheme.typography.titleMedium) }
+        } else BotonPrincipal(onEmpezar, Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(60.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = Granada, contentColor = Color.White)) {
+            Icon(Icons.Filled.FiberManualRecord, null, Modifier.size(20.dp)); Text(if (ruta != null) "Empezar a seguir" else "Empezar a grabar", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+/** Distancia del aviso de «te has salido»; también se cambia en Ajustes. */
+@Composable
+fun ElegirDesvio() {
+    val aj by Ajustes.estado.collectAsStateWithLifecycle()
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { abierto = true }) { Text("${aj.desvioM} m", style = MaterialTheme.typography.titleMedium) }
+        DropdownMenu(abierto, { abierto = false }) {
+            Ajustes.DESVIOS.forEach { m -> DropdownMenuItem({ Text("$m m") }, { Ajustes.cambia { it.copy(desvioM = m) }; abierto = false }) }
+        }
     }
 }
 
 /** Escucha el GPS solo mientras se ve la pantalla, para mostrar tu posición antes de grabar. */
 @SuppressLint("MissingPermission")
 @Composable
-private fun PreviewLocation(onLocation: (Location) -> Unit) {
+private fun PosicionPrevia(onLocation: (Location) -> Unit) {
     val ctx = LocalContext.current
-    DisposableEffect(Unit) {
+    val vida = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(vida) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val listener = LocationListener { onLocation(it) }
-        try {
-            (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let(onLocation)
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 5f, listener, Looper.getMainLooper())
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 20f, listener, Looper.getMainLooper())
-        } catch (_: SecurityException) { }
-        onDispose { lm.removeUpdates(listener) }
+        var gps = 0L
+        val oye = object : LocationListener {
+            override fun onLocationChanged(l: Location) {
+                if (l.provider == LocationManager.GPS_PROVIDER) gps = System.currentTimeMillis() else if (System.currentTimeMillis() - gps < 20_000) return
+                onLocation(l)
+            }
+            @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        fun escucha() {
+            try {
+                lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let(onLocation)
+                for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) if (p in lm.allProviders) lm.requestLocationUpdates(p, 3000L, 5f, oye, Looper.getMainLooper())
+            } catch (_: SecurityException) { }
+        }
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) escucha() else if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) lm.removeUpdates(oye)
+        }
+        vida.addObserver(obs)
+        onDispose { vida.removeObserver(obs); lm.removeUpdates(oye) }
     }
 }
 
-private fun hasLocationPermission(ctx: Context) =
-    ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-private fun permissionsToAsk(): Array<String> = buildList {
+private fun permisos(): Array<String> = buildList {
     add(Manifest.permission.ACCESS_FINE_LOCATION)
     add(Manifest.permission.ACCESS_COARSE_LOCATION)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
-
-/** Botón que muestra la distancia del aviso de «te has salido de la ruta» y deja cambiarla. */
-@Composable
-private fun OffRouteLimitPicker(color: Color, prefix: String = "") {
-    val rec by Recorder.state.collectAsState()
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) {
-            Text("$prefix${rec.offRouteLimitM.toInt()} m ▾", color = color, fontWeight = FontWeight.Bold)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            RecState.OFF_ROUTE_OPTIONS.forEach { m ->
-                DropdownMenuItem(
-                    text = { Text("$m m" + if (m == RecState.DEFAULT_OFF_ROUTE_M.toInt()) " (por defecto)" else "") },
-                    onClick = { Recorder.setOffRouteLimit(m); open = false },
-                )
-            }
-        }
-    }
-}

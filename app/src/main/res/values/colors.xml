@@ -1,4 +1,7 @@
 <resources>
-    <color name="maprog_green">#2E7D32</color>
-    <color name="ic_launcher_background">#1B5E20</color>
+    <!-- Paleta de Ivaruta (ver docs/marca) -->
+    <color name="granada">#C21858</color>
+    <color name="pinsapo">#0F3D3A</color>
+    <color name="retama">#FFC42E</color>
+    <color name="fondo">#FBFCFC</color>
 </resources>

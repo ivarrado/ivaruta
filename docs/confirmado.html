@@ -4,51 +4,58 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1B5E20">
-<title>Cuenta confirmada · Ivaruta</title>
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F3D3A">
+<title>Tu cuenta | Ivaruta</title>
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/estilo.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Roboto,"Segoe UI",system-ui,sans-serif;background:linear-gradient(170deg,#E8F5E9 0%,#C8E6C9 100%);color:#1B2B1C;padding:24px}
-.tarjeta{position:relative;z-index:1;background:#fff;max-width:440px;width:100%;border-radius:28px;padding:40px 32px 32px;text-align:center;box-shadow:0 10px 40px rgba(27,94,32,.18)}
-.logo{width:96px;height:96px;border-radius:24px;background:#1B5E20;margin:0 auto 20px;display:block}
-.check{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:#2E7D32;color:#fff;font-size:26px;font-weight:700;margin-bottom:8px}
-h1{font-size:28px;margin:8px 0 12px;color:#1B5E20}
-p{font-size:17px;line-height:1.5;color:#3C4A3D;margin:0 0 16px}
-ol{text-align:left;background:#F1F8E9;border-radius:16px;padding:16px 16px 16px 40px;margin:8px 0 24px;font-size:16px;line-height:1.6;color:#2B3A2C}
-.marca{font-weight:700;color:#2E7D32}
-.aviso{background:#FFF3E0;border-left:5px solid #FF6D00;text-align:left;border-radius:12px;padding:12px 16px;font-size:15px;display:none}
-small{display:block;color:#5F6F60;font-size:13px;margin-top:16px}
-.montes{position:fixed;left:0;right:0;bottom:0;width:100%;height:28vh;z-index:0}
+body{background:var(--pinsapo)}
+main{min-height:100svh;display:grid;align-content:center;justify-items:start;gap:34px;padding:40px max(24px,calc((100vw - 620px)/2))}
+h1{font-size:clamp(38px,6vw,60px)}
+p,li{color:#DCEBE8;font-size:20px;max-width:30em}
+ol{margin:0;padding-left:1.3em}
+li+li{margin-top:8px}
+form{display:grid;gap:12px;width:min(420px,100%)}
+label{font-weight:600}
+input{height:58px;padding:0 18px;border:0;border-radius:16px;font:500 19px Barlow,sans-serif;color:var(--tinta);background:#fff}
+.mal{color:var(--retama);font-weight:600}
 </style>
 </head>
 <body>
-<main class="tarjeta">
-<svg class="logo" viewBox="0 0 108 108" role="img" aria-label="Logo de Ivaruta"><path fill="#A5D6A7" d="M22,74 L44,42 L56,58 L66,46 L86,74 Z"/><path fill="#fff" d="M44,42 L50,51 L46,50 L42,54 L39,49 Z"/><path fill="none" stroke="#FFEB3B" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 4" d="M28,80 C40,72 50,82 62,72 S76,62 80,56"/><path fill="#FF7043" d="M80,36 C74,36 70,40.5 70,46 C70,53 80,62 80,62 C80,62 90,53 90,46 C90,40.5 86,36 80,36 Z"/><circle fill="#fff" cx="80" cy="46" r="4"/></svg>
-<div class="check" aria-hidden="true">✓</div>
-<h1 id="titulo">¡Cuenta confirmada!</h1>
-<p id="texto">Tu correo ya está verificado. Ya formas parte de <span class="marca">Ivaruta</span>.</p>
-<div class="aviso" id="aviso">Este enlace ya se había usado o ha caducado, pero no pasa nada: si te registraste, tu cuenta ya está activa. Si no puedes entrar, regístrate de nuevo desde la app.</div>
-<ol>
-<li>Vuelve a la app <span class="marca">Ivaruta</span>.</li>
-<li>Entra en la pestaña <strong>Perfil</strong>.</li>
-<li>Inicia sesión con tu correo y tu contraseña.</li>
-</ol>
-<p style="margin:0">¡A por la próxima ruta! 🥾</p>
-<small>Ya puedes cerrar esta página.</small>
+<main class="marca-fondo">
+  <a href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="163" height="40"></a>
+  <h1 id="titulo">Cuenta confirmada</h1>
+  <div id="cuerpo">
+    <ol><li>Vuelve a la app.</li><li>Abre la pestaña Perfil.</li><li>Entra con tu correo y tu contraseña.</li></ol>
+  </div>
 </main>
-<svg class="montes" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#81C784" d="M0,300 L0,190 L180,90 L330,200 L480,110 L650,230 L820,80 L1000,190 L1200,120 L1200,300 Z"/><path fill="#2E7D32" d="M0,300 L0,240 L220,160 L420,250 L600,170 L800,260 L1000,180 L1200,240 L1200,300 Z"/><path fill="none" stroke="#FF6D00" stroke-width="5" stroke-linecap="round" stroke-dasharray="14 12" d="M60,290 C260,230 380,290 560,240 S900,230 1140,200"/></svg>
-<script>
-(function(){
-  var h = location.hash + location.search;
-  if (/error/.test(h)) {
-    document.getElementById('aviso').style.display = 'block';
-    document.getElementById('titulo').textContent = 'Enlace ya usado o caducado';
-    document.getElementById('texto').textContent = 'Revisa el aviso de abajo para saber qué hacer.';
-    document.querySelector('.check').textContent = '!';
-    document.querySelector('.check').style.background = '#FF6D00';
-  }
-  if (location.hash || location.search) history.replaceState(null, '', location.pathname);
-})();
+<script type="module">
+import { API, CLAVE, nodo } from "/js/comun.js";
+const p = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+history.replaceState(null, "", location.pathname); // el permiso del enlace no se queda en la barra ni en el historial
+const pon = (titulo, ...hijos) => { document.getElementById("titulo").textContent = titulo; document.getElementById("cuerpo").replaceChildren(...hijos); document.title = `${titulo} | Ivaruta`; };
+
+if (p.get("error") || p.get("error_code")) {
+  pon("El enlace ya no sirve", nodo("p", { textContent: "Se ha usado antes o ha caducado. Si era para confirmar la cuenta, prueba a entrar en la app: es posible que ya esté activa. Si era para cambiar la contraseña, pide otro enlace desde Perfil." }));
+} else if (p.get("type") === "recovery" && p.get("access_token")) {
+  const clave = nodo("input", { id: "clave", type: "password", autocomplete: "new-password", minLength: 8, required: true });
+  const boton = nodo("button", { className: "boton", textContent: "Guardar contraseña" }), aviso = nodo("p", { className: "mal" });
+  aviso.setAttribute("role", "alert");
+  const f = nodo("form", {}, nodo("label", { htmlFor: "clave", textContent: "Contraseña nueva (8 caracteres o más)" }), clave, boton, aviso);
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); aviso.textContent = ""; boton.disabled = true;
+    try {
+      const r = await fetch(`${API}/auth/v1/user`, { method: "PUT", headers: { apikey: CLAVE, Authorization: `Bearer ${p.get("access_token")}`, "Content-Type": "application/json" }, body: JSON.stringify({ password: clave.value }) });
+      if (r.ok) return pon("Contraseña cambiada", nodo("p", { textContent: "Vuelve a la app y entra en Perfil con la contraseña nueva." }));
+      const d = await r.json().catch(() => ({}));
+      aviso.textContent = { same_password: "Es la misma que tenías. Elige otra.", weak_password: "Es demasiado fácil de adivinar. Elige otra más larga." }[d.error_code]
+        ?? (r.status === 401 || r.status === 403 ? "El enlace ha caducado. Pide otro desde la app, en Perfil." : "No se ha podido guardar. Vuelve a intentarlo.");
+    } catch { aviso.textContent = "No hay conexión. Vuelve a intentarlo."; }
+    boton.disabled = false;
+  });
+  pon("Elige tu contraseña nueva", f);
+}
 </script>
 </body>
 </html>

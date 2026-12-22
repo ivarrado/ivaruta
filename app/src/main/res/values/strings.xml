@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Ivaruta</string>
+    <string name="atajo_grabar">Grabar ruta</string>
+    <string name="aviso_interrumpida">Tu grabación está en pausa</string>
+    <string name="aviso_interrumpida_texto">Android cerró la app. Lo grabado está guardado: ábrela para continuar.</string>
+    <string name="aviso_gps_apagado">La ubicación está apagada</string>
+    <string name="aviso_gps_apagado_texto">Enciéndela en los ajustes del móvil para seguir grabando</string>
 </resources>

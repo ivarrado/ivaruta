@@ -53,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.iparsan.maprog.ui.components.BotonPrincipal
+import com.iparsan.maprog.BuildConfig
 import com.iparsan.maprog.MaprogApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,7 +97,7 @@ object EnlacesRuta {
 /**
  * Rutas ya importadas desde una web (web y número de la ruta → ruta en el móvil).
  * Algunas webs no vuelven a entregar el archivo de una ruta que se acaba de descargar,
- * así que si ya la tienes, Maprog la abre directamente sin descargarla otra vez.
+ * así que si ya la tienes, Ivaruta la abre directamente sin descargarla otra vez.
  */
 object HistorialImportadas {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("rutas_importadas", Context.MODE_PRIVATE)
@@ -112,7 +114,7 @@ object HistorialImportadas {
 /**
  * Importar una ruta desde la web donde está publicada:
  * se abre la página oficial de la ruta, el usuario inicia sesión con su cuenta y pulsa el botón
- * «Descargar → GPX» de esa web. Maprog solo recoge ese archivo descargado y lo importa.
+ * «Descargar → GPX» de esa web. Ivaruta solo recoge ese archivo descargado y lo importa.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -181,7 +183,7 @@ private fun AskForLink(onOpen: (String) -> Unit) {
             supportingText = { error?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(
+        BotonPrincipal(
             onClick = {
                 val link = EnlacesRuta.extract(text) ?: text.trim().takeIf { EnlacesRuta.esEnlace(it) }
                 if (link == null) error = "No parece un enlace" else onOpen(link)
@@ -292,7 +294,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
 
 
     DisposableEffect(web) {
-        // Puente con la página: la web entrega el archivo dentro de su propia sesión y Maprog lo recoge aquí
+        // Puente con la página: la web entrega el archivo dentro de su propia sesión y Ivaruta lo recoge aquí
         web.addJavascriptInterface(object {
             @JavascriptInterface
             fun started() { state.awaitingData = true; state.watchStart = System.currentTimeMillis(); web.post { importing = true } }
@@ -476,15 +478,16 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (accesoDescargas) "Descarga el GPX en Chrome y vuelve: Ivaruta lo importará solo en cuanto aparezca en Descargas."
+                    else if (BuildConfig.FLAVOR != "web") "Descarga el GPX en Chrome, vuelve aquí y pulsa «Elegir el GPX descargado»."
                     else "Descarga el GPX en Chrome. Para que Ivaruta lo importe solo al volver, permite que lea la carpeta Descargas:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
-                if (!accesoDescargas) Button(onClick = { pedirAccesoDescargas(ctx) { pedirLectura.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) } }) {
+                if (!accesoDescargas && BuildConfig.FLAVOR == "web") BotonPrincipal(onClick = { pedirAccesoDescargas(ctx) { pedirLectura.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) } }) {
                     Text("Importar automáticamente")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { elegir.launch(arrayOf("*/*")) }) { Text("Elegir el GPX descargado") }
+                    BotonPrincipal(onClick = { elegir.launch(arrayOf("*/*")) }) { Text("Elegir el GPX descargado") }
                     androidx.compose.material3.TextButton(onClick = { irAChrome("pulsado de nuevo") }) { Text("Abrir Chrome") }
                 }
             }
@@ -522,7 +525,7 @@ private fun NavegadorImportar(url: String, onBack: () -> Unit, onImported: (Long
                     confirmButton = {
                         androidx.compose.material3.TextButton(onClick = {
                             errorText = null
-                            // Plan B: la misma ruta en el navegador del móvil; el GPX descargado se abre con Maprog
+                            // Plan B: la misma ruta en el navegador del móvil; el GPX descargado se abre con Ivaruta
                             irAChrome("pulsado «Abrir en Chrome»")
                         }) { Text("Abrir en Chrome") }
                     },
@@ -739,7 +742,8 @@ private suspend fun importGpxBytes(ctx: Context, data: ByteArray): Long {
 
 /** ¿Puede Ivaruta leer la carpeta Descargas? (para importar solo el GPX bajado con Chrome) */
 private fun tieneAccesoDescargas(ctx: Context): Boolean =
-    if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+    if (BuildConfig.FLAVOR != "web") false
+    else if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
     else androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
         android.content.pm.PackageManager.PERMISSION_GRANTED
 

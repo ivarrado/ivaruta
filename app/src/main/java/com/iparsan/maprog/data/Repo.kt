@@ -6,9 +6,15 @@ import androidx.core.content.FileProvider
 import com.iparsan.maprog.remote.NewTrail
 import com.iparsan.maprog.remote.RemoteTrail
 import com.iparsan.maprog.remote.Social
+import com.iparsan.maprog.recording.Ajustes
+import com.iparsan.maprog.util.Fotos
 import com.iparsan.maprog.util.Gpx
+import com.iparsan.maprog.util.Privacidad
+import com.iparsan.maprog.util.Tiempo
 import com.iparsan.maprog.util.TrackMath
 import com.iparsan.maprog.util.TrackPt
+import com.iparsan.maprog.util.TrackStats
+import com.iparsan.maprog.util.Trazo
 import com.iparsan.maprog.util.Wpt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,6 +51,10 @@ data class TrailFull(
     /** Crédito de la foto de portada (obligatorio por la licencia de la foto) */
     val coverAttribution: String? = null,
     val coverPage: String? = null,
+    /** Matrícula y lugar, también en las rutas guardadas en el móvil */
+    val ref: String? = null,
+    val place: String? = null,
+    val saved: Boolean = false,
 )
 
 data class OfficialInfo(
@@ -76,6 +86,8 @@ class Repo(private val ctx: Context) {
             t.distanceM, t.elevGainM, t.elevLossM, t.maxEleM, t.minEleM, t.movingTimeS, t.totalTimeS,
             t.circular, t.isPublic, pts, wps,
             trailRank = TrackMath.trailRank(t.description.length, wps.count { it.photo != null }, wps.size, 0, 0),
+            coverUrl = t.coverUrl, coverAttribution = t.coverAttribution, coverPage = t.coverPage,
+            ref = t.ref, place = t.place, saved = t.saved,
         )
     }
 
@@ -93,29 +105,37 @@ class Repo(private val ctx: Context) {
         official = if (official) OfficialInfo(trailType, ref, town, province, community, operator, sourceUrl, attribution) else null,
         coverAttribution = coverAttribution,
         coverPage = coverPage,
+        ref = ref, place = lugar,
     )
 
     private fun parseIso(s: String): Long = try {
         java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
     } catch (_: Exception) { 0L }
 
-    /** Guarda en el móvil una ruta recién grabada. */
-    suspend fun saveRecorded(
-        name: String, description: String, activity: String, difficulty: Int, isPublic: Boolean,
-        points: List<TrackPt>, waypoints: List<Wpt>,
-    ): Long = withContext(Dispatchers.IO) {
-        val s = TrackMath.stats(points)
-        val entity = TrailEntity(
-            name = name, description = description, activity = activity, difficulty = difficulty,
-            distanceM = s.distanceM, elevGainM = s.elevGainM, elevLossM = s.elevLossM,
-            maxEleM = s.maxEleM, minEleM = s.minEleM, movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS,
-            circular = s.circular, isPublic = isPublic, pendingUpload = isPublic,
-        )
-        trails.insertFull(entity, points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) },
-            waypoints.map { WaypointEntity(trailId = 0, lat = it.lat, lon = it.lon, ele = it.ele, name = it.name, type = it.type, description = it.description, photo = it.photo) })
+    private fun filas(points: List<TrackPt>) = points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) }
+    private fun filasWpt(w: List<Wpt>) = w.map {
+        WaypointEntity(trailId = 0, lat = it.lat, lon = it.lon, ele = it.ele, name = it.name, type = it.type, description = it.description, photo = it.photo)
     }
 
-    /** "Guardar" una ruta de la comunidad para tenerla sin conexión y poder seguirla. */
+    /**
+     * Guarda en el móvil una ruta recién grabada. Las estadísticas son las de la grabación, que ya
+     * descuentan los huecos de las pausas.
+     */
+    suspend fun saveRecorded(
+        name: String, description: String, activity: String, difficulty: Int, isPublic: Boolean,
+        points: List<TrackPt>, waypoints: List<Wpt>, stats: TrackStats, totalS: Long,
+    ): Long = withContext(Dispatchers.IO) {
+        val entity = TrailEntity(
+            name = name, description = description, activity = activity, difficulty = difficulty,
+            distanceM = stats.distanceM, elevGainM = stats.elevGainM, elevLossM = stats.elevLossM,
+            maxEleM = stats.maxEleM, minEleM = stats.minEleM, movingTimeS = minOf(stats.movingTimeS, totalS), totalTimeS = totalS,
+            circular = stats.circular, isPublic = isPublic, pendingUpload = isPublic,
+            coverUrl = waypoints.firstNotNullOfOrNull { it.photo }, trazo = Trazo.de(points),
+        )
+        trails.insertFull(entity, filas(points), filasWpt(waypoints))
+    }
+
+    /** «Guardar» una ruta de la comunidad para tenerla sin conexión y poder seguirla. */
     suspend fun saveRemote(full: TrailFull): Long = withContext(Dispatchers.IO) {
         full.remoteId?.let { rid -> trails.byRemoteId(rid)?.let { return@withContext it.id } }
         val entity = TrailEntity(
@@ -125,9 +145,47 @@ class Repo(private val ctx: Context) {
             maxEleM = full.maxEleM, minEleM = full.minEleM, movingTimeS = full.movingTimeS, totalTimeS = full.totalTimeS,
             circular = full.circular, saved = full.official != null || full.authorId != Social.currentUserId(),
             remoteId = full.remoteId, authorName = full.authorName,
+            coverUrl = full.coverUrl, coverAttribution = full.coverAttribution, coverPage = full.coverPage,
+            ref = full.ref, place = full.place, trazo = Trazo.de(full.points),
         )
-        trails.insertFull(entity, full.points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) },
-            full.waypoints.map { WaypointEntity(trailId = 0, lat = it.lat, lon = it.lon, ele = it.ele, name = it.name, type = it.type, description = it.description, photo = it.photo) })
+        trails.insertFull(entity, filas(full.points), filasWpt(full.waypoints))
+    }
+
+    /** Guarda una ruta trazada en el planificador (o un trozo de otra). Sale en «Guardadas», lista para seguirla. */
+    suspend fun savePlan(name: String, description: String, activity: String, points: List<TrackPt>, waypoints: List<Wpt> = emptyList(), planned: Boolean = true): Long = withContext(Dispatchers.IO) {
+        val s = TrackMath.stats(points)
+        trails.insertFull(TrailEntity(
+            name = name, description = description, activity = activity, difficulty = Tiempo.dificultad(s.distanceM, s.elevGainM),
+            distanceM = s.distanceM, elevGainM = s.elevGainM, elevLossM = s.elevLossM, maxEleM = s.maxEleM, minEleM = s.minEleM,
+            circular = s.circular, saved = planned, planned = planned, trazo = Trazo.de(points),
+        ), filas(points), filasWpt(waypoints))
+    }
+
+    /** Cambia el recorrido de una ruta tuya. Si está publicada, la de la comunidad no cambia. */
+    suspend fun cambiaRecorrido(localId: Long, points: List<TrackPt>, waypoints: List<Wpt>) = withContext(Dispatchers.IO) {
+        val t = trails.trail(localId) ?: error("Esta ruta ya no está en el móvil"); val s = TrackMath.stats(points)
+        trails.cambiaPuntos(t.copy(
+            distanceM = s.distanceM, elevGainM = s.elevGainM, elevLossM = s.elevLossM, maxEleM = s.maxEleM, minEleM = s.minEleM,
+            movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS, circular = s.circular, trazo = Trazo.de(points),
+        ), filas(points), filasWpt(waypoints))
+    }
+
+    val hechas = db.hechas()
+
+    /** Cambia los datos de una ruta tuya, y también en la comunidad si está publicada. */
+    suspend fun edit(localId: Long, name: String, description: String, activity: String, difficulty: Int) = withContext(Dispatchers.IO) {
+        val t = trails.trail(localId) ?: error("Esta ruta ya no está en el móvil")
+        if (t.remoteId != null && !t.saved) Social.updateTrail(t.remoteId, name, description, activity, difficulty)
+        trails.update(t.copy(name = name, description = description, activity = activity, difficulty = difficulty))
+    }
+
+    /** Las rutas de versiones anteriores no tienen silueta: se calcula la primera vez. */
+    suspend fun completaTrazos() = withContext(Dispatchers.IO) {
+        while (true) {
+            val faltan = trails.sinTrazo()
+            if (faltan.isEmpty()) break
+            faltan.forEach { t -> trails.ponTrazo(t.id, Trazo.de(trails.points(t.id).map { it.toPt() }).ifEmpty { "0,0" }) }
+        }
     }
 
     /** Importa un GPX desde el selector de archivos o desde otra app. */
@@ -135,13 +193,12 @@ class Repo(private val ctx: Context) {
         val parsed = ctx.contentResolver.openInputStream(uri)?.use { Gpx.parse(it) } ?: error("No se pudo abrir el archivo")
         if (parsed.points.size < 2) error("El GPX no tiene ningún track")
         val s = TrackMath.stats(parsed.points)
-        val name = parsed.name ?: uri.lastPathSegment?.substringAfterLast('/')?.removeSuffix(".gpx") ?: "Ruta importada"
+        val name = (parsed.name?.trim()?.ifBlank { null } ?: uri.lastPathSegment?.substringAfterLast('/')?.removeSuffix(".gpx") ?: "Ruta importada").take(120)
         trails.insertFull(
             TrailEntity(name = name, description = parsed.description ?: "", distanceM = s.distanceM,
                 elevGainM = s.elevGainM, elevLossM = s.elevLossM, maxEleM = s.maxEleM, minEleM = s.minEleM,
-                movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS, circular = s.circular),
-            parsed.points.map { PointEntity(trailId = 0, seq = 0, lat = it.lat, lon = it.lon, ele = it.ele, time = it.time) },
-            parsed.waypoints.map { WaypointEntity(trailId = 0, lat = it.lat, lon = it.lon, ele = it.ele, name = it.name, type = it.type, description = it.description) },
+                movingTimeS = s.movingTimeS, totalTimeS = s.totalTimeS, circular = s.circular, trazo = Trazo.de(parsed.points)),
+            filas(parsed.points), filasWpt(parsed.waypoints),
         )
     }
 
@@ -154,28 +211,31 @@ class Repo(private val ctx: Context) {
         FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
     }
 
-    /** Sube una ruta del móvil a la comunidad, con sus fotos. */
-    suspend fun upload(localId: Long): String = withContext(Dispatchers.IO) {
+    /**
+     * Publica una ruta del móvil en la comunidad, con sus fotos. Antes se quitan las horas de cada punto y
+     * el principio y el final del trazado (los metros elegidos en Ajustes), para no enseñar dónde vives ni cuándo sales.
+     */
+    suspend fun upload(localId: Long, ocultarM: Int = Ajustes.actual.ocultarM): String = withContext(Dispatchers.IO) {
         val uid = Social.currentUserId() ?: error("Inicia sesión en Perfil para publicar rutas")
-        val t = trails.trail(localId) ?: error("Ruta no encontrada")
-        val pts = trails.points(localId).map { it.toPt() }
-        val wpsLocal = trails.waypoints(localId)
+        val t = trails.trail(localId) ?: error("Esta ruta ya no está en el móvil")
+        val original = trails.points(localId).map { it.toPt() }
+        val visibles = Privacidad.recorta(original, ocultarM)
+            ?: error("La ruta es demasiado corta para ocultar $ocultarM m en cada extremo. Puedes cambiarlo en Ajustes.")
+        val simplified = Privacidad.sinHoras(TrackMath.simplify(visibles, 3.0))
         // Sube las fotos de los waypoints y usa la primera como portada
-        val wps = wpsLocal.map { w ->
+        val wps = Privacidad.waypointsVisibles(trails.waypoints(localId).map { it.toWpt() }, original, ocultarM).map { w ->
             val photo = w.photo
             if (photo != null && photo.startsWith("file:")) {
                 val file = File(Uri.parse(photo).path ?: "")
-                val url = if (file.exists()) Social.uploadPhoto(compress(file), file.name) else null
-                w.toWpt().copy(photo = url)
-            } else w.toWpt()
+                w.copy(photo = if (file.exists()) Social.uploadPhoto(Fotos.prepara(file), "foto.jpg") else null)
+            } else w
         }
-        val simplified = TrackMath.simplify(pts, 4.0)
         val id = Social.uploadTrail(
             NewTrail(
                 userId = uid, name = t.name, description = t.description, activity = t.activity, difficulty = t.difficulty,
                 distanceM = t.distanceM, elevGainM = t.elevGainM, elevLossM = t.elevLossM, maxEleM = t.maxEleM, minEleM = t.minEleM,
                 movingTimeS = t.movingTimeS, totalTimeS = t.totalTimeS, circular = t.circular,
-                startLat = pts.firstOrNull()?.lat ?: 0.0, startLon = pts.firstOrNull()?.lon ?: 0.0,
+                startLat = simplified.first().lat, startLon = simplified.first().lon,
                 isPublic = true, coverUrl = wps.firstOrNull { it.photo != null }?.photo,
                 points = simplified, waypoints = wps,
             )
@@ -192,19 +252,6 @@ class Repo(private val ctx: Context) {
             try { upload(t.id); n++ } catch (_: Exception) { }
         }
         return n
-    }
-
-    /** Reduce la foto a ~1600 px para no gastar datos ni espacio. */
-    private fun compress(file: File): ByteArray {
-        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeFile(file.path, opts)
-        var sample = 1
-        while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
-        val bmp = android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: return file.readBytes()
-        val out = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
-        return out.toByteArray()
     }
 
     fun newPhotoFile(): Pair<File, Uri> {

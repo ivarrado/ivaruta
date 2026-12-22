@@ -11,6 +11,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -36,6 +38,12 @@ abstract class TrailDao {
     @Query("SELECT * FROM trails WHERE pendingUpload = 1")
     abstract suspend fun pending(): List<TrailEntity>
 
+    @Query("SELECT * FROM trails WHERE trazo = '' LIMIT 50")
+    abstract suspend fun sinTrazo(): List<TrailEntity>
+
+    @Query("UPDATE trails SET trazo = :trazo WHERE id = :id")
+    abstract suspend fun ponTrazo(id: Long, trazo: String)
+
     @Insert
     abstract suspend fun insert(trail: TrailEntity): Long
 
@@ -57,6 +65,20 @@ abstract class TrailDao {
     @Insert
     abstract suspend fun insertWaypoints(wpts: List<WaypointEntity>)
 
+    @Query("DELETE FROM points WHERE trailId = :trailId")
+    abstract suspend fun borraPuntos(trailId: Long)
+
+    @Query("DELETE FROM waypoints WHERE trailId = :trailId")
+    abstract suspend fun borraWaypoints(trailId: Long)
+
+    @Transaction
+    open suspend fun cambiaPuntos(trail: TrailEntity, points: List<PointEntity>, wpts: List<WaypointEntity>) {
+        borraPuntos(trail.id); borraWaypoints(trail.id)
+        insertPoints(points.mapIndexed { i, p -> p.copy(id = 0, trailId = trail.id, seq = i) })
+        insertWaypoints(wpts.map { it.copy(id = 0, trailId = trail.id) })
+        update(trail)
+    }
+
     @Transaction
     open suspend fun insertFull(trail: TrailEntity, points: List<PointEntity>, wpts: List<WaypointEntity>): Long {
         val id = insert(trail)
@@ -64,6 +86,18 @@ abstract class TrailDao {
         insertWaypoints(wpts.map { it.copy(id = 0, trailId = id) })
         return id
     }
+}
+
+@Dao
+interface HechaDao {
+    @Query("SELECT * FROM hechas")
+    fun todas(): Flow<List<HechaEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun pon(h: HechaEntity)
+
+    @Query("DELETE FROM hechas WHERE remoteId = :id")
+    suspend fun quita(id: String)
 }
 
 @Dao
@@ -76,6 +110,12 @@ interface ListDao {
 
     @Delete
     suspend fun delete(list: ListEntity)
+
+    @Query("UPDATE lists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("SELECT listId FROM list_entries WHERE trailId = :trailId")
+    fun listsOf(trailId: Long): Flow<List<Long>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(entry: ListEntryEntity)
@@ -91,19 +131,37 @@ interface ListDao {
 }
 
 @Database(
-    entities = [TrailEntity::class, PointEntity::class, WaypointEntity::class, ListEntity::class, ListEntryEntity::class],
-    version = 1,
-    exportSchema = false,
+    entities = [TrailEntity::class, PointEntity::class, WaypointEntity::class, ListEntity::class, ListEntryEntity::class, HechaEntity::class],
+    version = 3,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun trails(): TrailDao
     abstract fun lists(): ListDao
+    abstract fun hechas(): HechaDao
 
     companion object {
+        /** 1 → 2 (Ivaruta 2.0): portada, lugar y silueta de cada ruta. */
+        val DE_1_A_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                for (c in listOf("coverUrl", "coverAttribution", "coverPage", "ref", "place")) db.execSQL("ALTER TABLE trails ADD COLUMN $c TEXT")
+                db.execSQL("ALTER TABLE trails ADD COLUMN trazo TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Versión 3 (app 2.1): rutas planificadas y etapas hechas. */
+        val DE_2_A_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trails ADD COLUMN planned INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `hechas` (`remoteId` TEXT NOT NULL, `nombre` TEXT NOT NULL, `ref` TEXT, `fecha` INTEGER NOT NULL, PRIMARY KEY(`remoteId`))")
+            }
+        }
+
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "maprog.db")
-                .fallbackToDestructiveMigration()
+                // Nunca borrar los datos al actualizar: cada versión nueva necesita su migración
+                .addMigrations(DE_1_A_2, DE_2_A_3)
                 .build().also { instance = it }
         }
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="maprog.db" />
+    <include domain="database" path="maprog.db-wal" />
+    <include domain="sharedpref" path="ajustes.xml" />
+    <include domain="sharedpref" path="mapa.xml" />
+    <include domain="file" path="photos" />
+</full-backup-content>

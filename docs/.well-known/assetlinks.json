@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.iparsan.maprog",
+      "sha256_cert_fingerprints": ["6E:05:15:21:1B:7A:2D:26:4B:35:8F:EA:AC:48:C1:81:73:F7:3A:33:9E:46:29:85:F4:7F:47:08:4E:1C:FA:BF"]
+    }
+  }
+]

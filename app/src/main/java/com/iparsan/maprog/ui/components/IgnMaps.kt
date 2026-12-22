@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import com.iparsan.maprog.BuildConfig
+import com.iparsan.maprog.MaprogApp
 import com.iparsan.maprog.util.TrackPt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +108,9 @@ object OfflineMaps {
         }
     }
 
+    /** Hay alguna foto aérea descargada: sin conexión se puede enseñar. Si no, se enseña el topográfico. */
+    val hayFotos: Boolean get() = downloaded.keys.any { it.startsWith(Kind.SATELITE.prefix) }
+
     fun key(localId: Long, kind: Kind = Kind.TOPO) = kind.prefix + localId
 
     /** Teselas que cubren la franja de la ruta, desde zoom 11 (si es enorme, se baja el zoom máximo). */
@@ -163,6 +167,8 @@ object OfflineMaps {
             for (bloque in tiles.chunked(4)) {
                 val res = bloque.map { idx ->
                     async {
+                        // La foto va con su capa de nombres y caminos
+                        if (kind == Kind.SATELITE) runCatching { baja(IgnNombres, idx, writer, caducidad) }
                         if (writer.exists(src, idx)) return@async 0L
                         runCatching {
                             http.newCall(Request.Builder().url(src.getTileURLString(idx)).header("User-Agent", ua).build()).execute().use { r ->
@@ -188,6 +194,19 @@ object OfflineMaps {
         }
     }
 
+    private fun baja(src: OnlineTileSourceBase, idx: Long, writer: SqlTileWriter, caducidad: Long) {
+        if (writer.exists(src, idx)) return
+        http.newCall(Request.Builder().url(src.getTileURLString(idx)).header("User-Agent", MaprogApp.USER_AGENT).build()).execute().use { r ->
+            val b = r.body?.bytes(); if (r.isSuccessful && b != null && b.isNotEmpty()) writer.saveFile(src, idx, ByteArrayInputStream(b), caducidad)
+        }
+    }
+
+    /** Al borrar una ruta se olvida su descarga (los mapas en sí se limpian solos cuando caducan). */
+    fun olvida(localId: Long) = Kind.entries.forEach { k ->
+        val c = key(localId, k)
+        downloaded.remove(c); progress.remove(c); prefs?.edit()?.remove(c)?.apply()
+    }
+
     fun totalBytes(): Long = downloaded.values.sumOf { it.bytes }
 
     /** Borra todos los mapas descargados (las rutas guardadas siguen en el móvil). */
@@ -195,6 +214,7 @@ object OfflineMaps {
         scope.launch {
             runCatching { SqlTileWriter().purgeCache(IgnTopo.name()) }
             runCatching { SqlTileWriter().purgeCache(IgnOrto.name()) }
+            runCatching { SqlTileWriter().purgeCache(IgnNombres.name()) }
             prefs?.edit()?.clear()?.apply()
             downloaded.clear()
             progress.clear()

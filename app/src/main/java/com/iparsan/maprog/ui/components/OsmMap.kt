@@ -3,31 +3,55 @@ package com.iparsan.maprog.ui.components
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Paint
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.draw.clipToBounds
+import android.view.MotionEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.background
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.iparsan.maprog.ui.theme.PositionBlue
-import com.iparsan.maprog.ui.theme.TrackOrange
-import com.iparsan.maprog.util.TrackPt
-import com.iparsan.maprog.util.WaypointTypes
-import com.iparsan.maprog.util.Wpt
 import com.google.android.gms.maps.GoogleMap
+import com.iparsan.maprog.ui.theme.Granada
+import com.iparsan.maprog.ui.theme.esOscuro
+import com.iparsan.maprog.ui.theme.PinsapoMedio
+import com.iparsan.maprog.ui.theme.PositionBlue
+import com.iparsan.maprog.util.TrackPt
+import com.iparsan.maprog.util.Wpt
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -49,27 +73,27 @@ import org.osmdroid.views.overlay.ScaleBarOverlay
  */
 enum class MapLayer(
     val label: String,
-    val short: String,
+    val detalle: String,
     val source: ITileSource?,
     val googleType: Int = GoogleMap.MAP_TYPE_NONE,
 ) {
-    TOPO("Topográfico (OpenTopoMap)", "⛰️ Topo", TileSourceFactory.OpenTopo),
-    OSM("OpenStreetMap", "🗺️ Callejero", TileSourceFactory.MAPNIK),
-    IGN("Mapa topográfico IGN (se puede descargar)", "🧭 IGN", IgnTopo),
-    IGN_ORTO("Satélite IGN · PNOA (se puede descargar)", "🛰️ Satélite IGN", IgnOrto),
-    GOOGLE("Google Maps", "🌐 Google", null, GoogleMap.MAP_TYPE_NORMAL),
-    GOOGLE_SAT("Google Satélite", "🛰️ Satélite", null, GoogleMap.MAP_TYPE_HYBRID),
-    GOOGLE_TERRAIN("Google Relieve", "🏔️ Relieve", null, GoogleMap.MAP_TYPE_TERRAIN);
+    IGN_ORTO("Foto aérea", "Con caminos y nombres del IGN", IgnOrto),
+    IGN("Topográfico IGN", "El mapa oficial de montaña", IgnTopo),
+    TOPO("OpenTopoMap", "Relieve y senderos", TileSourceFactory.OpenTopo),
+    OSM("Callejero", "OpenStreetMap", TileSourceFactory.MAPNIK),
+    GOOGLE("Google Maps", "Carreteras y pueblos", null, GoogleMap.MAP_TYPE_NORMAL),
+    GOOGLE_SAT("Google Satélite", "Foto con nombres", null, GoogleMap.MAP_TYPE_HYBRID),
+    GOOGLE_TERRAIN("Google Relieve", "Sombras del terreno", null, GoogleMap.MAP_TYPE_TERRAIN);
 
     val isGoogle: Boolean get() = source == null
 
     /** Créditos obligatorios de cada mapa (Google pone los suyos dentro del propio mapa). */
     val credits: String?
         get() = when (this) {
-            TOPO -> "© OpenStreetMap · OpenTopoMap (CC-BY-SA)"
+            TOPO -> "© OpenStreetMap, OpenTopoMap (CC BY-SA)"
             OSM -> "© colaboradores de OpenStreetMap"
             IGN -> "Mapa: CC BY 4.0 ign.es"
-            IGN_ORTO -> "Ortofoto PNOA: CC BY 4.0 scne.es"
+            IGN_ORTO -> "PNOA e IGN: CC BY 4.0 scne.es"
             else -> null
         }
 
@@ -83,27 +107,29 @@ enum class MapLayer(
 /** Capa elegida por el usuario. Se guarda en el móvil y es la misma en todas las pantallas. */
 object MapPrefs {
     private var prefs: SharedPreferences? = null
-    private val state = mutableStateOf(MapLayer.TOPO)
+    /** De serie, la foto aérea: en el monte es donde mejor se reconoce el terreno. */
+    private val DE_SERIE = MapLayer.IGN_ORTO
+    private val state = mutableStateOf(DE_SERIE)
+    private val extras = mutableStateOf<Set<Encima>>(emptySet())
+    val encima: Set<Encima> get() = extras.value
     val layer: MapLayer get() = state.value
 
     fun init(context: Context) {
         val p = context.getSharedPreferences("mapa", Context.MODE_PRIVATE)
         prefs = p
-        val saved = runCatching { MapLayer.valueOf(p.getString("capa", MapLayer.TOPO.name) ?: MapLayer.TOPO.name) }
-            .getOrDefault(MapLayer.TOPO)
-        state.value = if (saved in MapLayer.available(context)) saved else MapLayer.TOPO
+        val saved = runCatching { MapLayer.valueOf(p.getString("capa", null) ?: DE_SERIE.name) }.getOrDefault(DE_SERIE)
+        state.value = if (saved in MapLayer.available(context)) saved else DE_SERIE
+        extras.value = p.getStringSet("encima", null).orEmpty().mapNotNull { n -> Encima.entries.firstOrNull { it.name == n } }.toSet()
+    }
+
+    fun alterna(e: Encima) {
+        extras.value = if (e in extras.value) extras.value - e else extras.value + e
+        prefs?.edit()?.putStringSet("encima", extras.value.map { it.name }.toSet())?.apply()
     }
 
     fun set(layer: MapLayer) {
         state.value = layer
         prefs?.edit()?.putString("capa", layer.name)?.apply()
-    }
-
-    /** Pasa a la siguiente capa disponible (botón de capas). */
-    fun next(context: Context) {
-        val list = MapLayer.available(context)
-        val i = list.indexOf(layer)
-        set(list[(i + 1) % list.size])
     }
 }
 
@@ -116,126 +142,137 @@ object MapZoom {
     internal fun detach(zIn: () -> Unit) { if (zoomIn === zIn) { zoomIn = null; zoomOut = null } }
 }
 
-/** Una línea a pintar en el mapa. */
-data class MapLine(val points: List<TrackPt>, val color: Int, val width: Float = 10f)
+/** Una línea a pintar en el mapa. Lleva un borde blanco para que se distinga sobre cualquier mapa. */
+data class MapLine(val points: List<TrackPt>, val color: Int, val width: Float = 5f, val discontinua: Boolean = false)
 
 /** Un marcador a pintar en el mapa (salida, llegada, waypoints, rutas del explorador...). */
 data class MapPin(
     val lat: Double,
     val lon: Double,
     val title: String,
-    val emoji: String = "📍",
+    val marca: Marca,
     val onClick: (() -> Unit)? = null,
+    /** Si se puede arrastrar: dónde ha quedado (solo en los mapas libres) */
+    val onMueve: ((Double, Double) -> Unit)? = null,
 )
 
 /**
- * Mapa de Maprog dentro de Compose. Según la capa usa OpenStreetMap (osmdroid) o Google Maps.
+ * Mapa de Ivaruta dentro de Compose. Según la capa usa OpenStreetMap (osmdroid) o Google Maps.
  * Pinta líneas, marcadores, la posición actual y, opcionalmente, ajusta la vista a la ruta.
  */
 @Composable
 fun OsmMap(
     modifier: Modifier = Modifier,
-    layer: MapLayer = MapLayer.TOPO,
+    layer: MapLayer = MapPrefs.layer,
     lines: List<MapLine> = emptyList(),
     pins: List<MapPin> = emptyList(),
     myLat: Double? = null,
     myLon: Double? = null,
+    rumbo: Double? = null,
     fitTo: List<TrackPt>? = null,
     follow: Boolean = false,
     showCompass: Boolean = false,
-    initialCenter: GeoPoint = GeoPoint(37.05, -3.35), // Sierra Nevada / Alpujarra por defecto
-    initialZoom: Double = 11.0,
-    onMapMoved: ((BoundingBox) -> Unit)? = null,
-    onMapReady: ((MapView) -> Unit)? = null,
+    /** false en las miniaturas: el mapa no se mueve y no roba el gesto de deslizar la página */
+    interactivo: Boolean = true,
+    initialCenter: GeoPoint = GeoPoint(40.2, -3.7),
+    initialZoom: Double = 6.0,
+    onMapMoved: ((BoundingBox, Double) -> Unit)? = null,
+    /** El usuario ha movido el mapa con el dedo */
+    onArrastre: (() -> Unit)? = null,
+    /** Toque y pulsación larga en un sitio del mapa (solo en los mapas libres) */
+    onToque: ((Double, Double) -> Unit)? = null,
+    onPulsacion: ((Double, Double) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // Sin conexión se usa un mapa del IGN, que son los que Ivaruta descarga para las rutas
     // (el topográfico o, si lo tienes elegido, la vista satélite PNOA)
     val online by Connectivity.online
     @Suppress("NAME_SHADOWING")
-    val layer = if (!online && layer != MapLayer.IGN && layer != MapLayer.IGN_ORTO) MapLayer.IGN else layer
+    val layer = if (!online && !(layer == MapLayer.IGN_ORTO && OfflineMaps.hayFotos)) MapLayer.IGN else layer
     val useGoogle = layer.isGoogle && GoogleMaps.available(context)
-    androidx.compose.foundation.layout.Box(modifier.clipToBounds()) {
-    if (useGoogle) {
-        GoogleMapView(
-            modifier = Modifier.matchParentSize(),
-            mapType = layer.googleType,
-            lines = lines,
-            pins = pins,
-            myLat = myLat,
-            myLon = myLon,
-            fitTo = fitTo,
-            follow = follow,
-            showCompass = showCompass,
-            initialCenter = initialCenter,
-            initialZoom = initialZoom,
-            onMapMoved = onMapMoved,
-        )
-    } else {
-        OsmdroidMap(
-            Modifier.matchParentSize(), if (layer.isGoogle) MapLayer.TOPO else layer, lines, pins, myLat, myLon, fitTo, follow,
-            showCompass, initialCenter, initialZoom, onMapMoved, onMapReady,
-        )
-        // Créditos: etiqueta pequeña con fondo oscuro semitransparente, legible sobre cualquier mapa
-        (if (layer.isGoogle) MapLayer.TOPO else layer).credits?.let { txt ->
-            androidx.compose.material3.Text(
-                txt,
-                Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
-                    .padding(4.dp)
-                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                color = androidx.compose.ui.graphics.Color.White,
-                fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-                maxLines = 1,
+    val yo = if (myLat != null && myLon != null) Marca.Posicion(PositionBlue.toArgb(), rumbo?.let { (it / 10).toInt() * 10 }) else null
+    Box(modifier.clipToBounds()) {
+        if (useGoogle) GoogleMapView(
+            Modifier.matchParentSize(), layer.googleType, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
+            initialCenter, initialZoom, onMapMoved, onArrastre,
+        ) else {
+            OsmdroidMap(
+                Modifier.matchParentSize(), layer, lines, pins, myLat, myLon, yo, fitTo, follow, showCompass, interactivo,
+                initialCenter, initialZoom, onMapMoved, onArrastre, onToque, onPulsacion, if (interactivo) MapPrefs.encima else emptySet(),
             )
+            val extras = if (interactivo) MapPrefs.encima else emptySet()
+            (listOfNotNull(layer.credits) + extras.mapNotNull { it.credito }.distinct()).joinToString(", ").takeIf { it.isNotEmpty() }?.let {
+                Text(
+                    it,
+                    Modifier.align(Alignment.BottomStart).padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = Color.White, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
+                )
+            }
         }
-    }
     }
 }
 
+private val NOCHE = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(0.78f, 0.8f, 0.8f, 1f) })
+
 @Composable
 private fun OsmdroidMap(
-    modifier: Modifier = Modifier,
-    layer: MapLayer = MapLayer.TOPO,
-    lines: List<MapLine> = emptyList(),
-    pins: List<MapPin> = emptyList(),
-    myLat: Double? = null,
-    myLon: Double? = null,
-    fitTo: List<TrackPt>? = null,
-    follow: Boolean = false,
-    showCompass: Boolean = false,
-    initialCenter: GeoPoint = GeoPoint(37.05, -3.35), // Sierra Nevada / Alpujarra por defecto
-    initialZoom: Double = 11.0,
-    onMapMoved: ((BoundingBox) -> Unit)? = null,
-    onMapReady: ((MapView) -> Unit)? = null,
+    modifier: Modifier, layer: MapLayer, lines: List<MapLine>, pins: List<MapPin>, myLat: Double?, myLon: Double?, yo: Marca?,
+    fitTo: List<TrackPt>?, follow: Boolean, showCompass: Boolean, interactivo: Boolean,
+    initialCenter: GeoPoint, initialZoom: Double, onMapMoved: ((BoundingBox, Double) -> Unit)?, onArrastre: (() -> Unit)?,
+    onToque: ((Double, Double) -> Unit)?, onPulsacion: ((Double, Double) -> Unit)?, extras: Set<Encima>,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state = remember { MapState() }
+    val oscuro = esOscuro()
+    val movido by rememberUpdatedState(onMapMoved)
+    val arrastre by rememberUpdatedState(onArrastre)
+    val toque by rememberUpdatedState(onToque)
+    val pulsacion by rememberUpdatedState(onPulsacion)
 
     val map = remember {
         MapView(context).apply {
-            setMultiTouchControls(true)
-            // Sin los botones cuadrados blancos de osmdroid: Maprog pone los suyos (MapZoom / LayerPicker)
+            setMultiTouchControls(interactivo)
+            // Sin los botones cuadrados blancos de osmdroid: Ivaruta pone los suyos (MapZoom / LayerPicker)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
             isTilesScaledToDpi = true
+            // Mientras llega el mapa, papel claro y no la cuadrícula gris de osmdroid
+            overlayManager.tilesOverlay.apply { loadingBackgroundColor = 0xFFEDF1EC.toInt(); loadingLineColor = 0xFFE2E8E1.toInt() }
             minZoomLevel = 3.0
             maxZoomLevel = 19.0
             controller.setZoom(initialZoom)
             controller.setCenter(initialCenter)
-            // Escala arriba a la izquierda, con borde blanco para leerse también sobre la foto aérea
-            val dens = context.resources.displayMetrics.density
-            overlays.add(ScaleBarOverlay(this).apply {
-                setAlignBottom(false); setAlignRight(false); setCentred(false)
-                setScaleBarOffset((10 * dens).toInt(), (10 * dens).toInt())
-                textPaint.setShadowLayer(3 * dens, 0f, 0f, android.graphics.Color.WHITE)
-                textPaint.isFakeBoldText = true
-                barPaint.setShadowLayer(2 * dens, 0f, 0f, android.graphics.Color.WHITE)
-            })
+            if (interactivo) {
+                val dens = context.resources.displayMetrics.density
+                overlays.add(ScaleBarOverlay(this).apply {
+                    setAlignBottom(true); setAlignRight(false); setCentred(false)
+                    setScaleBarOffset((10 * dens).toInt(), (30 * dens).toInt())
+                    textPaint.setShadowLayer(3 * dens, 0f, 0f, android.graphics.Color.WHITE)
+                    textPaint.isFakeBoldText = true
+                    barPaint.setShadowLayer(2 * dens, 0f, 0f, android.graphics.Color.WHITE)
+                })
+                overlays.add(org.osmdroid.views.overlay.MapEventsOverlay(object : org.osmdroid.events.MapEventsReceiver {
+                    override fun singleTapConfirmedHelper(p: GeoPoint): Boolean { toque?.invoke(p.latitude, p.longitude); return toque != null }
+                    override fun longPressHelper(p: GeoPoint): Boolean { pulsacion?.invoke(p.latitude, p.longitude); return pulsacion != null }
+                }))
+                addMapListener(object : MapListener {
+                    // Antes de tener tamaño, el rectángulo del mapa todavía no es el que se va a ver
+                    fun avisa(): Boolean { if (width > 0 && isLayoutOccurred) movido?.invoke(boundingBox, zoomLevelDouble); return false }
+                    override fun onScroll(event: ScrollEvent?) = avisa()
+                    override fun onZoom(event: ZoomEvent?) = avisa()
+                })
+                addOnFirstLayoutListener { _, _, _, _, _ -> post { movido?.invoke(boundingBox, zoomLevelDouble) } }
+                setOnTouchListener { v, e ->
+                    if (e.actionMasked == MotionEvent.ACTION_MOVE) arrastre?.invoke()
+                    if (e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+                    false
+                }
+            } else setOnTouchListener { _, _ -> true }
         }
     }
 
-    DisposableEffect(map) {
+    if (interactivo) DisposableEffect(map) {
         val zIn: () -> Unit = { map.controller.zoomIn() }
         MapZoom.attach(zIn) { map.controller.zoomOut() }
         onDispose { MapZoom.detach(zIn) }
@@ -252,66 +289,28 @@ private fun OsmdroidMap(
         lifecycle.addObserver(obs)
         onDispose {
             lifecycle.removeObserver(obs)
+            state.compass?.disableCompass()
+            state.capas.quita(map)
             map.onDetach()
         }
     }
 
     AndroidView(
-        // clipToBounds: el mapa no se dibuja fuera de su recuadro (antes tapaba el texto de la ficha)
         modifier = modifier.clipToBounds(),
-        factory = {
-            onMapReady?.invoke(map)
-            if (onMapMoved != null) {
-                map.addMapListener(object : MapListener {
-                    override fun onScroll(event: ScrollEvent?): Boolean { onMapMoved(map.boundingBox); return false }
-                    override fun onZoom(event: ZoomEvent?): Boolean { onMapMoved(map.boundingBox); return false }
-                })
-            }
-            map
-        },
+        factory = { map },
         update = { m ->
             val src = layer.source ?: TileSourceFactory.OpenTopo
             if (m.tileProvider.tileSource != src) m.setTileSource(src)
-
-            // Quita las capas dinámicas anteriores y vuelve a pintar
-            m.overlays.removeAll(state.dynamic)
-            state.dynamic.clear()
-
-            lines.forEach { l ->
-                if (l.points.size >= 2) {
-                    val pl = Polyline(m).apply {
-                        setPoints(l.points.map { GeoPoint(it.lat, it.lon, it.ele) })
-                        outlinePaint.color = l.color
-                        outlinePaint.strokeWidth = l.width
-                        outlinePaint.strokeCap = Paint.Cap.ROUND
-                        outlinePaint.strokeJoin = Paint.Join.ROUND
-                        isGeodesic = false
-                    }
-                    state.dynamic.add(pl)
-                }
-            }
-            pins.forEach { p ->
-                val mk = Marker(m).apply {
-                    position = GeoPoint(p.lat, p.lon)
-                    title = p.title
-                    icon = EmojiDrawable(m.context, p.emoji)
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    if (p.onClick != null) setOnMarkerClickListener { _, _ -> p.onClick.invoke(); true }
-                }
-                state.dynamic.add(mk)
-            }
-            if (myLat != null && myLon != null) {
-                val me = Marker(m).apply {
-                    position = GeoPoint(myLat, myLon)
-                    icon = DotDrawable(PositionBlue.toArgb())
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    setInfoWindow(null)
-                    title = "Tú"
-                }
-                state.dynamic.add(me)
-                if (follow) m.controller.animateTo(GeoPoint(myLat, myLon))
-            }
-            m.overlays.addAll(state.dynamic)
+            // De noche, el mapa un poco más apagado para no deslumbrar
+            m.overlayManager.tilesOverlay.setColorFilter(if (oscuro) NOCHE else null)
+            state.capas.pon(m, layer, extras)
+            state.lineas(m, lines)
+            state.marcadores(m, pins)
+            state.yo(m, myLat, myLon, yo)
+            if (follow && myLat != null && myLon != null && state.centrado != (myLat to myLon)) {
+                state.centrado = myLat to myLon
+                m.controller.animateTo(GeoPoint(myLat, myLon))
+            } else if (!follow) state.centrado = null
 
             if (showCompass && state.compass == null) {
                 val c = CompassOverlay(m.context, InternalCompassOrientationProvider(m.context), m)
@@ -319,76 +318,165 @@ private fun OsmdroidMap(
                 m.overlays.add(c)
                 state.compass = c
             }
-
             val fit = fitTo
             if (fit != null && fit.size >= 2 && state.fittedTo !== fit) {
                 state.fittedTo = fit
                 val box = BoundingBox.fromGeoPoints(fit.map { GeoPoint(it.lat, it.lon) })
-                m.post { m.zoomToBoundingBox(box.increaseByScale(1.25f), false) }
+                m.addOnFirstLayoutListener { _, _, _, _, _ -> m.zoomToBoundingBox(box.increaseByScale(1.3f), false) }
+                if (m.width > 0) m.zoomToBoundingBox(box.increaseByScale(1.3f), false)
             }
             m.invalidate()
         },
     )
 }
 
+/**
+ * Lo que hay pintado en el mapa. Solo se rehace lo que ha cambiado: durante una grabación llega una posición
+ * cada dos segundos y volver a crear toda la ruta cada vez gastaba batería y hacía ir el mapa a tirones.
+ */
 private class MapState {
-    val dynamic = mutableListOf<org.osmdroid.views.overlay.Overlay>()
     var fittedTo: List<TrackPt>? = null
     var compass: CompassOverlay? = null
+    var centrado: Pair<Double, Double>? = null
+
+    private class Linea(var puntos: List<TrackPt>, val color: Int, val ancho: Float, val discontinua: Boolean, val borde: Polyline, val linea: Polyline)
+    private val pintadas = ArrayList<Linea>()
+    private var pines: List<MapPin> = emptyList()
+    private val marcas = ArrayList<Marker>()
+    private var aqui: Marker? = null
+    val capas = CapasEncima()
+
+    fun lineas(m: MapView, nuevas: List<MapLine>) {
+        val validas = nuevas.filter { it.points.size >= 2 }
+        val iguales = validas.size == pintadas.size && validas.zip(pintadas).all { (n, p) -> n.color == p.color && n.width == p.ancho && n.discontinua == p.discontinua }
+        if (!iguales) {
+            pintadas.forEach { m.overlays.remove(it.borde); m.overlays.remove(it.linea) }
+            pintadas.clear()
+            val dens = m.resources.displayMetrics.density
+            for (l in validas) {
+                val geo = l.points.map { GeoPoint(it.lat, it.lon) }
+                fun poli(color: Int, ancho: Float) = Polyline(m).apply {
+                    setPoints(geo)
+                    outlinePaint.color = color; outlinePaint.strokeWidth = ancho * dens
+                    outlinePaint.strokeCap = Paint.Cap.ROUND; outlinePaint.strokeJoin = Paint.Join.ROUND; outlinePaint.isAntiAlias = true
+                    isGeodesic = false; infoWindow = null
+                }
+                pintadas += Linea(
+                    l.points, l.color, l.width, l.discontinua,
+                    poli(if (l.discontinua) 0xB3101816.toInt() else android.graphics.Color.WHITE, l.width + 3f),
+                    poli(l.color, l.width).apply { if (l.discontinua) outlinePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(7 * dens, 9 * dens), 0f) },
+                )
+            }
+            // Debajo de los marcadores
+            pintadas.forEachIndexed { i, p -> m.overlays.add(minOf(m.overlays.size, capas.cuantas + 2 * i), p.borde); m.overlays.add(minOf(m.overlays.size, capas.cuantas + 2 * i + 1), p.linea) }
+        } else validas.zip(pintadas).forEach { (n, p) ->
+            if (!crece(p.puntos, n.points)) {
+                val geo = n.points.map { GeoPoint(it.lat, it.lon) }
+                p.borde.setPoints(geo); p.linea.setPoints(geo)
+            } else for (k in p.puntos.size until n.points.size) {
+                val g = GeoPoint(n.points[k].lat, n.points[k].lon)
+                p.borde.addPoint(g); p.linea.addPoint(g)
+            }
+            p.puntos = n.points
+        }
+    }
+
+    /** La lista nueva es la de antes con algún punto más al final (o la misma). */
+    private fun crece(antes: List<TrackPt>, ahora: List<TrackPt>) =
+        antes === ahora || (ahora.size >= antes.size && antes.first() == ahora.first() && antes.last() == ahora[antes.size - 1])
+
+    fun marcadores(m: MapView, nuevos: List<MapPin>) {
+        if (nuevos === pines || (nuevos.size == pines.size && nuevos.indices.all { igual(nuevos[it], pines[it]) })) { pines = nuevos; return }
+        pines = nuevos
+        m.overlays.removeAll(marcas.toSet())
+        marcas.clear()
+        nuevos.forEachIndexed { i, p ->
+            marcas += Marker(m).apply {
+                position = GeoPoint(p.lat, p.lon)
+                title = p.title
+                icon = Marcadores.de(p.marca)
+                setAnchor(Marker.ANCHOR_CENTER, if (p.marca is Marca.Gota) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER)
+                if (p.onMueve != null) {
+                    isDraggable = true
+                    setOnMarkerDragListener(object : Marker.OnMarkerDragListener {
+                        override fun onMarkerDrag(k: Marker) {}
+                        override fun onMarkerDragStart(k: Marker) { m.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+                        override fun onMarkerDragEnd(k: Marker) { pines.getOrNull(i)?.onMueve?.invoke(k.position.latitude, k.position.longitude) }
+                    })
+                }
+                if (p.onClick != null) setOnMarkerClickListener { _, _ -> pines.getOrNull(i)?.onClick?.invoke(); true }
+            }
+        }
+        m.overlays.addAll(marcas)
+        aqui?.let { m.overlays.remove(it); m.overlays.add(it) }
+    }
+
+    private fun igual(a: MapPin, b: MapPin) = a.lat == b.lat && a.lon == b.lon && a.marca == b.marca && a.title == b.title
+
+    fun yo(m: MapView, lat: Double?, lon: Double?, marca: Marca?) {
+        if (lat == null || lon == null || marca == null) { aqui?.let { m.overlays.remove(it) }; aqui = null; return }
+        val k = aqui ?: Marker(m).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER); setInfoWindow(null); title = "Tú"
+            setOnMarkerClickListener { _, _ -> true }
+        }.also { aqui = it; m.overlays.add(it) }
+        k.icon = Marcadores.de(marca)
+        k.position = GeoPoint(lat, lon)
+    }
 }
 
-fun trackLine(points: List<TrackPt>, color: Int = TrackOrange.toArgb(), width: Float = 10f) = MapLine(points, color, width)
+fun trackLine(points: List<TrackPt>, color: Int = Granada.toArgb(), width: Float = 5f) = MapLine(points, color, width)
 
 fun waypointPins(wpts: List<Wpt>, onClick: ((Wpt) -> Unit)? = null) = wpts.map { w ->
-    MapPin(w.lat, w.lon, w.name, WaypointTypes.emoji(w.type), onClick?.let { { it(w) } })
+    val color = if (w.type == "danger") 0xFFB3261E.toInt() else PinsapoMedio.toArgb()
+    MapPin(w.lat, w.lon, w.name, Marca.Gota(iconoWaypoint(w.type), color), onClick?.let { { it(w) } })
 }
 
 fun startEndPins(points: List<TrackPt>): List<MapPin> {
     if (points.isEmpty()) return emptyList()
     val s = points.first()
     val e = points.last()
-    return listOf(MapPin(s.lat, s.lon, "Salida", "🟢"), MapPin(e.lat, e.lon, "Llegada", "🏁"))
+    val salida = MapPin(s.lat, s.lon, "Salida", Marca.Extremo(0xFF1E8E3E.toInt(), "S"))
+    // En una circular salida y llegada son el mismo sitio: un marcador basta
+    if (com.iparsan.maprog.util.TrackMath.distance(s, e) < 60) return listOf(salida)
+    return listOf(MapPin(e.lat, e.lon, "Llegada", Marca.Extremo(0xFF14211F.toInt(), "F")), salida)
 }
 
 /**
- * Botón de capas: abre un menú para elegir el mapa (OpenStreetMap, topográfico o los de Google).
- * La elección se recuerda para todas las pantallas.
+ * Agrupa los marcadores que se pisarían: junta los que caen en la misma casilla de la pantalla.
+ * [zoom] es el del mapa; cada casilla mide unos [px] puntos de pantalla.
  */
-@androidx.compose.runtime.Composable
-fun LayerPicker(modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    var open by androidx.compose.runtime.remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-    androidx.compose.foundation.layout.Box {
-        androidx.compose.material3.SmallFloatingActionButton(onClick = { open = true }) {
-            androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.Filled.Layers,
-                "Elegir mapa (ahora: ${MapPrefs.layer.label})",
-            )
+fun <T> agrupa(items: List<T>, zoom: Double, lat: (T) -> Double, lon: (T) -> Double, px: Int = 64): List<List<T>> {
+    val grados = 360.0 / (256 * Math.pow(2.0, zoom)) * px
+    return items.groupBy { i ->
+        val y = Math.toDegrees(Math.log(Math.tan(Math.PI / 4 + Math.toRadians(lat(i)) / 2))) // Mercator: casillas iguales en pantalla
+        Math.floor(lon(i) / grados).toLong() to Math.floor(y / grados).toLong()
+    }.values.toList()
+}
+
+/** Botón redondo de los que flotan sobre el mapa. */
+@Composable
+fun BotonMapa(icono: ImageVector, descripcion: String, modifier: Modifier = Modifier, activo: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, modifier = modifier.size(46.dp), shape = CircleShape, shadowElevation = 3.dp,
+        color = if (activo) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.surface,
+        contentColor = if (activo) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurface,
+    ) { Box(contentAlignment = Alignment.Center) { Icon(icono, descripcion, Modifier.size(23.dp)) } }
+}
+
+/** Botón de capas (menú para elegir el mapa; la elección vale para todas las pantallas) y botones de zoom. */
+@Composable
+fun LayerPicker(modifier: Modifier = Modifier, conZoom: Boolean = true) {
+    var open by remember { mutableStateOf(false) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box {
+            BotonMapa(Icons.Filled.Layers, "Elegir mapa (ahora: ${MapPrefs.layer.label})") { open = true }
+            if (open) HojaCapas { open = false }
         }
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            androidx.compose.material3.Text(
-                "Tipo de mapa",
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
-            )
-            MapLayer.available(ctx).forEach { l ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { androidx.compose.material3.Text(l.short + "  ·  " + l.label) },
-                    trailingIcon = if (l == MapPrefs.layer) {
-                        { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null) }
-                    } else null,
-                    onClick = { MapPrefs.set(l); open = false },
-                )
+        if (conZoom) Surface(shape = RoundedCornerShape(23.dp), shadowElevation = 3.dp, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.width(46.dp)) {
+                IconButton(onClick = { MapZoom.zoomIn?.invoke() }) { Icon(Icons.Filled.Add, "Acercar") }
+                IconButton(onClick = { MapZoom.zoomOut?.invoke() }) { Icon(Icons.Filled.Remove, "Alejar") }
             }
         }
-    }
-    // Botones + y −, redondeados como el de capas, uno encima del otro
-    androidx.compose.material3.SmallFloatingActionButton(onClick = { MapZoom.zoomIn?.invoke() }) {
-        androidx.compose.material3.Text("+", fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp))
-    }
-    androidx.compose.material3.SmallFloatingActionButton(onClick = { MapZoom.zoomOut?.invoke() }) {
-        androidx.compose.material3.Text("−", fontSize = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp))
-    }
     }
 }

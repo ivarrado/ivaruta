@@ -3,174 +3,176 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ivaruta · Rutas al aire libre, libres y gratis</title>
-<meta name="description" content="Ivaruta es una app libre y gratuita para descubrir, grabar, seguir y compartir rutas de senderismo, bici y montaña. Para Android.">
-<meta name="theme-color" content="#1B5E20">
+<title>Ivaruta: rutas de senderismo por España, con aviso si te sales del camino</title>
+<meta name="description" content="App gratuita para Android con más de 3.400 senderos homologados de España. Funciona sin cobertura y avisa si te sales del camino. Sin anuncios.">
+<meta name="theme-color" content="#0F3D3A">
 <link rel="canonical" href="https://ivaruta.app/">
-<meta name="robots" content="index,follow">
-<meta property="og:title" content="Ivaruta">
-<meta property="og:description" content="Descubre, graba, sigue y comparte rutas al aire libre. App libre y gratuita para Android.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ivaruta: sal al monte y no te pierdas">
+<meta property="og:description" content="Más de 3.400 senderos homologados, mapas sin cobertura y aviso si te sales del camino. Gratis y sin anuncios, para Android.">
 <meta property="og:url" content="https://ivaruta.app/">
-<meta property="og:image" content="https://ivaruta.app/icons/icon-512.png">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta property="og:image" content="https://ivaruta.app/img/portada.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fuentes/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/estilo.css">
+<script>
+// Los enlaces de los correos (confirmar cuenta, contraseña nueva) pueden llegar aquí: se atienden en su página
+if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.replace("/confirmado.html" + location.hash);
+</script>
 <style>
-:root{--gd:#123D16;--g:#1B5E20;--g2:#2E7D32;--gl:#E8F5E9;--o:#FF5722;--tx:#17231A;--mut:#5C6B61;--line:#DDE5DE;--bg:#F7F9F6}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:var(--bg)}
-a{color:var(--g2)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
-/* Cabecera */
-.hero{position:relative;overflow:hidden;color:#fff;background:linear-gradient(160deg,var(--gd) 0%,var(--g) 55%,var(--g2) 100%)}
-.hero svg.topo{position:absolute;inset:0;width:100%;height:100%;opacity:.13;pointer-events:none}
-nav.bar{position:relative;display:flex;align-items:center;justify-content:space-between;padding:18px 0}
-nav.bar .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:20px}
-nav.bar .brand img{width:34px;height:34px;border-radius:9px}
-nav.bar .links a{color:#fff;opacity:.85;text-decoration:none;margin-left:22px;font-size:15px}
-nav.bar .links a:hover{opacity:1}
-.hero-in{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:46px 0 84px}
-.hero h1{font-size:clamp(38px,6vw,62px);line-height:1.04;margin:0 0 18px;letter-spacing:-1px}
-.hero h1 span{color:#FFB199}
-.hero p.lead{font-size:20px;opacity:.92;margin:0 0 30px;max-width:520px}
-.btns{display:flex;flex-wrap:wrap;gap:12px}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 20px;border-radius:14px;font-weight:650;text-decoration:none;font-size:16px;transition:transform .15s,box-shadow .15s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.18)}
-.btn.pri{background:var(--o);color:#fff}
-.btn.sec{background:#fff;color:var(--g)}
-.btn.ghost{color:#fff;border:1.5px solid rgba(255,255,255,.55)}
-.btn small{display:block;font-weight:500;font-size:12px;opacity:.85}
-.meta{margin-top:18px;font-size:14px;opacity:.8}
-/* Móvil dibujado */
-.phone{justify-self:center;width:250px;height:500px;border-radius:38px;background:#0d0d0d;padding:11px;box-shadow:0 30px 60px rgba(0,0,0,.35)}
-.screen{width:100%;height:100%;border-radius:28px;overflow:hidden;background:#EEF2EA;position:relative;display:flex;flex-direction:column}
-.screen .sbar{height:44px;background:var(--g);color:#fff;font-weight:700;display:flex;align-items:flex-end;padding:0 14px 8px;font-size:15px}
-.screen .map{flex:1;position:relative}
-.screen .map svg{position:absolute;inset:0;width:100%;height:100%}
-.screen .card{position:absolute;left:10px;right:10px;bottom:62px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:12px;color:var(--tx)}
-.screen .card b{display:block;font-size:13px;margin-bottom:4px}
-.screen .card .st{display:flex;gap:10px;color:var(--mut)}
-.screen .tabs{height:52px;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-around;font-size:10px;color:var(--mut)}
-.screen .tabs i{font-style:normal;display:block;text-align:center;font-size:17px}
-.screen .tabs .rec i{width:28px;height:28px;border-radius:50%;background:#D32F2F;color:#fff;font-size:11px;line-height:28px;margin:0 auto}
-/* Secciones */
-section{padding:80px 0}
-h2{font-size:clamp(28px,4vw,38px);margin:0 0 12px;letter-spacing:-.5px}
-.sub{color:var(--mut);font-size:18px;margin:0 0 42px;max-width:640px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.f{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
-.f .ic{width:46px;height:46px;border-radius:12px;background:var(--gl);display:flex;align-items:center;justify-content:center;font-size:23px;margin-bottom:14px}
-.f h3{margin:0 0 6px;font-size:18px}
-.f p{margin:0;color:var(--mut);font-size:15.5px}
-.dl{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.box{border:1px solid var(--line);border-radius:20px;padding:30px;background:var(--bg)}
-.box h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:22px}
-.box ol{margin:0 0 22px;padding-left:22px;color:var(--mut)}
-.box ol li{margin-bottom:6px}
-.box ol b{color:var(--tx)}
-.box .btn{font-size:15px}
-.open{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:center}
-.open ul{margin:0;padding:0;list-style:none}
-.open li{padding:10px 0;border-bottom:1px solid var(--line);color:var(--mut)}
-.open li b{color:var(--tx)}
-.tech{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.tech span{background:var(--gl);color:var(--g);font-size:13.5px;font-weight:600;padding:6px 11px;border-radius:999px}
-.code{background:var(--gd);color:#D8F0DA;border-radius:18px;padding:24px;font:14px/1.7 ui-monospace,Menlo,Consolas,monospace}
-.code .c{color:#8FBF94}
-.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:#fff;border:1px solid var(--line);border-radius:18px;margin-top:-46px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.08)}
-.facts div{padding:20px 22px;border-right:1px solid var(--line)}
-.facts div:last-child{border-right:0}
-.facts small{display:block;color:var(--mut);font-size:13px}
-.facts b{font-size:19px}
-.log{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.log .box ul{margin:0;padding-left:20px;color:var(--mut)}
-.log .box li{margin-bottom:8px}
-.log .box li b{color:var(--tx)}
-.tag{display:inline-block;background:var(--o);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:6px;vertical-align:middle}
-table.perm{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden}
-table.perm td{padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15.5px}
-table.perm tr:last-child td{border-bottom:0}
-table.perm td:first-child{font-weight:650;width:34%}
-table.perm td:last-child{color:var(--mut)}
-details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}
-details summary{cursor:pointer;font-weight:650;list-style:none}
-details summary::after{content:"+";float:right;color:var(--g2);font-size:20px;line-height:1}
-details[open] summary::after{content:"−"}
-details p{margin:10px 0 0;color:var(--mut)}
-.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-@media (max-width:860px){.facts{grid-template-columns:1fr 1fr}.facts div:nth-child(2){border-right:0}.facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}.log{grid-template-columns:1fr}.facts b{font-size:16px}.facts div{padding:14px 16px}}
-footer{background:var(--gd);color:#C9DECB;padding:40px 0;font-size:14px}
-footer .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
-footer a{color:#fff}
-footer p{margin:4px 0}
-@media (max-width:860px){
-  .hero-in,.open,.two{grid-template-columns:1fr}
-  .phone{display:none}
-  .grid{grid-template-columns:1fr 1fr}
-  nav.bar .links{display:none}
-  section{padding:60px 0}
+.portada{overflow:hidden}
+.portada .cuerpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,560px);gap:clamp(30px,5vw,80px);align-items:center;padding:34px 0 0}
+.portada h1{font-size:clamp(46px,6.6vw,88px);line-height:.98;letter-spacing:-.03em}
+.portada .entrada{font-size:clamp(18px,1.7vw,21px);max-width:33em;margin:26px 0 34px;color:#DCEBE8}
+.portada .entrada+div{display:flex;flex-wrap:wrap;align-items:center;gap:16px 22px}
+.portada .nota{font-size:16px;color:#B9CECA;max-width:17em}
+.texto{padding-bottom:70px}
+
+/* La demostración: el mapa llega hasta el borde de abajo de la portada */
+.demo{align-self:end;border-radius:26px 26px 0 0;overflow:hidden;background:#D9E4D2;color:var(--tinta);position:relative;box-shadow:0 0 0 8px rgba(255,255,255,.08)}
+.aviso-demo{display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 20px;background:var(--menta);transition:background .18s}
+.aviso-demo b{display:block;font-size:19px;line-height:1.2}
+.aviso-demo span{font-size:16px;line-height:1.3}
+.aviso-demo svg{flex:none;width:30px;height:30px}
+.fuera .aviso-demo{background:var(--retama)}
+.lienzo{position:relative;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.lienzo svg{display:block;width:100%;height:auto}
+.fuera .lienzo{animation:vibra .34s linear 1}
+@keyframes vibra{0%,100%{transform:none}15%,45%,75%{transform:translateX(-5px)}30%,60%,90%{transform:translateX(5px)}}
+.ajuste{position:absolute;left:14px;right:14px;bottom:14px;background:var(--papel);border-radius:18px;padding:12px 18px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;touch-action:auto;cursor:default}
+.ajuste label{font-weight:600;font-size:17px}
+.ajuste output{font:600 30px/1 var(--cifra);color:var(--granada)}
+.ajuste input{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--granada);cursor:pointer}
+.credito{position:absolute;right:10px;top:8px;font-size:12px;line-height:1;background:rgba(251,253,252,.86);padding:4px 7px;border-radius:6px;color:var(--suave);pointer-events:none}
+#yo:focus-visible{outline:none}
+#yo:focus-visible .halo{stroke:var(--tinta);stroke-width:5}
+
+.busca{padding:100px 0 110px}
+.busca .cab{display:grid;grid-template-columns:1fr 1fr;gap:20px 60px;align-items:end}
+.busca .cab p{color:var(--suave);max-width:36em}
+.caja{display:flex;gap:10px;margin:34px 0 30px}
+.caja input{flex:1;min-width:0;height:66px;padding:0 24px;font:500 21px Barlow,sans-serif;color:var(--tinta);border:2px solid var(--pinsapo);border-radius:18px;background:#fff}
+.caja input::placeholder{color:#62736F}
+.caja .boton{height:66px;border-radius:18px;padding:0 30px}
+.rutas{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 26px;margin:0;padding:0;list-style:none}
+.rutas a{color:inherit;text-decoration:none;display:block}
+.rutas .foto{position:relative;aspect-ratio:1.5;border-radius:18px;overflow:hidden;background:var(--pinsapo-m)}
+.rutas .foto img{width:100%;height:100%;object-fit:cover;display:block;transition:scale .35s}
+.rutas a:hover .foto img{scale:1.035}
+.rutas .tablilla{position:absolute;left:0;top:16px;background:var(--pinsapo)}
+.rutas h3{margin:14px 0 2px;font-size:22px;line-height:1.18}
+.rutas p{color:var(--suave);font-size:16px}
+.rutas .d{font:600 22px/1.3 var(--cifra);color:var(--tinta);margin-top:4px;display:flex;gap:18px}
+.estado{color:var(--suave);min-height:1.6em;margin-top:26px}
+
+.dia{background:var(--gris);padding:110px 0 60px}
+.dia>.ancho>h2{max-width:13em}
+.momento{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:40px clamp(40px,8vw,130px);align-items:center;padding:70px 0}
+.momento:nth-of-type(even){grid-template-columns:330px minmax(0,1fr)}
+.momento:nth-of-type(even) .t{order:2}
+.momento h3{font-size:clamp(28px,3vw,38px)}
+.momento ul{margin:22px 0 0;padding:0;list-style:none;max-width:34em}
+.momento li{padding:14px 0;border-top:1px solid var(--linea);color:var(--suave)}
+.momento li b{color:var(--tinta);font-weight:600}
+.movil{border-radius:38px;border:9px solid var(--tinta);overflow:hidden;background:var(--tinta);line-height:0}
+.movil img{width:100%;height:auto;border-radius:29px}
+
+.gratis{padding:110px 0}
+.gratis .ancho{display:grid;grid-template-columns:1.05fr .95fr;gap:40px 80px;align-items:start}
+.gratis p{color:#DCEBE8;font-size:20px;max-width:32em}
+.gratis p+p{margin-top:18px}
+.gratis a{color:#fff}
+
+.instala{padding:110px 0}
+.instala .ancho{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:40px 90px;align-items:start}
+.instala ol{margin:34px 0 36px;padding:0;list-style:none;counter-reset:n;max-width:38em}
+.instala li{counter-increment:n;display:grid;grid-template-columns:46px 1fr;padding:16px 0;border-top:1px solid var(--linea)}
+.instala li::before{content:counter(n);font:600 32px/1 var(--cifra);color:var(--granada)}
+.instala li b{font-weight:600}
+.instala figure{margin:0;text-align:center;color:var(--suave);font-size:16px}
+.instala figure svg{display:block;width:100%;height:auto;margin-bottom:12px}
+.instala .version{margin-top:16px;color:var(--suave);font-size:16px}
+
+.dudas{padding:0 0 120px}
+.dudas .ancho{display:grid;grid-template-columns:.7fr 1.3fr;gap:30px 80px;align-items:start}
+.dudas details{border-top:1px solid var(--linea)}
+.dudas details:last-child{border-bottom:1px solid var(--linea)}
+.dudas summary{cursor:pointer;font-weight:600;font-size:20px;padding:19px 40px 19px 0;list-style:none;position:relative}
+.dudas summary::-webkit-details-marker{display:none}
+.dudas summary::after{content:"";position:absolute;right:8px;top:26px;width:11px;height:11px;border:solid var(--granada);border-width:0 3px 3px 0;rotate:45deg}
+.dudas details[open] summary::after{rotate:225deg;top:32px}
+.dudas details p{color:var(--suave);padding:0 40px 24px 0;max-width:42em}
+
+@media (max-width:980px){
+  .portada .cuerpo{grid-template-columns:1fr}
+  .texto{padding-bottom:0}
+  .demo{width:100%;max-width:620px;margin-inline:auto}
+  .busca .cab,.gratis .ancho,.dudas .ancho{grid-template-columns:1fr}
+  .rutas{grid-template-columns:1fr 1fr}
 }
-@media (max-width:560px){.grid{grid-template-columns:1fr}.hero-in{padding:26px 0 60px}}
+@media (max-width:820px){
+  .busca,.gratis,.instala{padding:76px 0}
+  .dia{padding:76px 0 30px}
+  .momento,.momento:nth-of-type(even){grid-template-columns:1fr;gap:34px;padding:46px 0}
+  .momento:nth-of-type(even) .t{order:0}
+  .movil{width:min(290px,82vw);margin-inline:auto}
+  .instala .ancho{grid-template-columns:1fr}
+  .instala figure{display:none}
+  .dudas{padding-bottom:80px}
+}
+@media (max-width:560px){
+  .rutas{grid-template-columns:1fr}
+  .caja{flex-direction:column}.caja input{flex:none;font-size:18px;padding:0 18px}.caja .boton{height:58px}
+  .portada .entrada+div .boton{width:100%}
+  .portada .nota{max-width:none}
+}
 </style>
 </head>
 <body>
 
-<header class="hero">
-  <svg class="topo" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g fill="none" stroke="#fff" stroke-width="1.4">
-      <path d="M-20 420 C120 360 220 470 360 400 S600 300 820 360"/>
-      <path d="M-20 380 C130 320 230 430 370 360 S610 260 820 320"/>
-      <path d="M-20 340 C140 280 240 390 380 320 S620 220 820 280"/>
-      <path d="M-20 300 C150 240 250 350 390 280 S630 180 820 240"/>
-      <path d="M-20 260 C160 200 260 310 400 240 S640 140 820 200"/>
-      <path d="M-20 220 C170 160 270 270 410 200 S650 100 820 160"/>
-      <path d="M-20 180 C180 120 280 230 420 160 S660 60 820 120"/>
-      <path d="M-20 140 C190 80 290 190 430 120 S670 20 820 80"/>
-      <path d="M-20 460 C110 400 210 510 350 440 S590 340 820 400"/>
-      <path d="M-20 500 C100 440 200 550 340 480 S580 380 820 440"/>
-      <path d="M-20 540 C90 480 190 590 330 520 S570 420 820 480"/>
-    </g>
-  </svg>
-  <div class="wrap">
-    <nav class="bar">
-      <a class="brand" href="#"><img src="icons/icon-192.png" alt="">Ivaruta</a>
-      <div class="links">
-        <a href="#funciones">Funciones</a>
-        <a href="#descargar">Descargar</a>
-        <a href="#preguntas">Preguntas</a>
-        <a href="#codigo">Código abierto</a>
-      </div>
+<header class="marca-fondo portada">
+  <div class="ancho">
+    <nav class="barra" aria-label="Principal">
+      <a class="logo" href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="163" height="40"></a>
+      <a href="#rutas">Buscar rutas</a>
+      <a href="#app">La app</a>
+      <a href="#dudas">Preguntas</a>
+      <a class="boton" href="#instalar">Descargar</a>
     </nav>
-    <div class="hero-in">
-      <div>
-        <h1>Tus rutas,<br><span>sin pagar nada.</span></h1>
-        <p class="lead">Descubre, graba, sigue y comparte rutas de senderismo, bici, carrera y montaña. Con los senderos homologados de toda España y mapas que funcionan sin cobertura.</p>
-        <div class="btns">
-          <a class="btn pri" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">⬇ <span>Descargar para Android<small>Archivo APK · Android 8.0 o superior</small></span></a>
+    <div class="cuerpo">
+      <div class="texto">
+        <h1>Sal al monte y no te pierdas</h1>
+        <p class="entrada">Ivaruta te guía por los senderos homologados de España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.</p>
+        <div>
+          <a class="boton" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">Descargar para Android</a>
+          <p class="nota">Gratis y sin anuncios. Android 8 o superior.</p>
         </div>
-        <p class="meta">Gratis · Sin anuncios · Código abierto (GPL-3.0)</p>
       </div>
-      <div class="phone" aria-hidden="true">
-        <div class="screen">
-          <div class="sbar">Explora</div>
-          <div class="map">
-            <svg viewBox="0 0 228 340" preserveAspectRatio="xMidYMid slice">
-              <rect width="228" height="340" fill="#E7EEDD"/>
-              <g fill="none" stroke="#C9D7B8" stroke-width="1.2">
-                <path d="M-10 60 C60 30 120 90 240 50"/><path d="M-10 100 C70 70 130 130 240 90"/>
-                <path d="M-10 140 C80 110 140 170 240 130"/><path d="M-10 180 C90 150 150 210 240 170"/>
-                <path d="M-10 220 C100 190 160 250 240 210"/><path d="M-10 260 C110 230 170 290 240 250"/>
-              </g>
-              <path d="M150 -10 C140 60 175 110 160 180 S120 290 135 350" stroke="#9FC8E8" stroke-width="7" fill="none"/>
-              <path d="M40 250 C60 200 50 160 90 130 S150 110 170 70 S190 40 200 30" stroke="#FF5722" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-              <circle cx="40" cy="250" r="7" fill="#2E7D32" stroke="#fff" stroke-width="2.5"/>
-              <circle cx="200" cy="30" r="7" fill="#D32F2F" stroke="#fff" stroke-width="2.5"/>
-              <circle cx="92" cy="128" r="6" fill="#1E88E5" stroke="#fff" stroke-width="3"/>
-            </svg>
-            <div class="card"><b>PR-GR 240 · Sendero del río</b><div class="st"><span>12,4 km</span><span>↗ 540 m</span><span>4 h 10 min</span></div></div>
+
+      <div class="demo" id="demo">
+        <div class="aviso-demo" role="status" aria-live="polite">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="icono" d=""/></svg>
+          <div><b id="titulo">Vas por el camino</b><span id="detalle">Arrastra el punto azul fuera de la ruta</span></div>
+        </div>
+        <div class="lienzo" id="lienzo">
+          <svg viewBox="0 0 1360 1300" aria-label="Mapa de la etapa del GR 7 a su paso por Bubión, en la Alpujarra de Granada" role="group">
+            <image href="/img/mapa-bubion.webp" width="1360" height="1480"/>
+            <path id="banda" fill="none" stroke="#C21858" stroke-opacity=".2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="borde" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="ruta" fill="none" stroke="#C21858" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+            <path id="vuelta" fill="none" stroke="#13211F" stroke-width="8" stroke-dasharray="4 18" stroke-linecap="round"/>
+            <g id="yo" tabindex="0" role="slider" aria-label="Tu posición. Muévela con las flechas" aria-valuemin="0" aria-valuemax="400" aria-valuenow="0">
+              <circle class="halo" r="50" fill="#1A73E8" fill-opacity=".22"/>
+              <circle r="25" fill="#fff"/><circle r="18" fill="#1A73E8"/>
+            </g>
+          </svg>
+          <span class="credito">Mapa: CC BY 4.0 ign.es</span>
+          <div class="ajuste">
+            <label for="limite">Avisar a partir de</label><output id="valor" for="limite">40 m</output>
+            <input id="limite" type="range" min="0" max="8" step="1" value="3">
           </div>
-          <div class="tabs"><span><i>🧭</i>Explora</span><span class="rec"><i>●</i>Grabar</span><span><i>👤</i>Perfil</span></div>
         </div>
       </div>
     </div>
@@ -178,154 +180,209 @@ footer p{margin:4px 0}
 </header>
 
 <main>
-<div class="wrap">
-  <div class="facts">
-    <div><small>Versión</small><b id="ver">1.3.3</b></div>
-    <div><small>Descarga</small><b id="size">Ivaruta.apk · 15 MB</b></div>
-    <div><small>Requisitos</small><b>Android 8.0 o superior</b></div>
-    <div><small>Precio</small><b>Gratis · GPL-3.0</b></div>
-  </div>
-</div>
-<section id="funciones">
-  <div class="wrap">
-    <h2>Todo lo que necesitas en el monte</h2>
-    <p class="sub">Tres pestañas, Explora, Grabar ruta y Perfil, con las funciones que esperas de una app de rutas.</p>
-    <div class="grid">
-      <div class="f"><div class="ic">🔎</div><h3>Explora rutas</h3><p>Busca en lista o en mapa, con filtros por actividad, distancia, desnivel, dificultad, provincia o cerca de un pueblo.</p></div>
-      <div class="f"><div class="ic">🪧</div><h3>Senderos homologados</h3><p>Más de 3.400 etapas oficiales de GR, PR y SL de toda España, con foto de la zona y su ficha completa.</p></div>
-      <div class="f"><div class="ic">⏺️</div><h3>Graba con GPS</h3><p>Tiempo, distancia, desnivel, velocidad y altitud en segundo plano. Añade waypoints con foto mientras caminas.</p></div>
-      <div class="f"><div class="ic">🧭</div><h3>Sigue una ruta</h3><p>El móvil vibra si te sales más de 40 m del trazado y te avisa al llegar a cada punto de interés.</p></div>
-      <div class="f"><div class="ic">📴</div><h3>Sin cobertura</h3><p>Descarga la ruta y el mapa topográfico del IGN de la zona. El GPS y los avisos siguen funcionando sin internet.</p></div>
-      <div class="f"><div class="ic">🗺️</div><h3>Mapas para elegir</h3><p>OpenStreetMap, OpenTopoMap, el Mapa Topográfico Nacional y la foto aérea del IGN.</p></div>
-      <div class="f"><div class="ic">📂</div><h3>Importa tus rutas</h3><p>Archivos GPX o el enlace de una ruta de otra web: descargas el GPX con tu cuenta y Ivaruta lo importa. También exporta a GPX.</p></div>
-      <div class="f"><div class="ic">👥</div><h3>Parte social</h3><p>Crea tu perfil, publica rutas, sigue a otros usuarios, comenta y da aplausos.</p></div>
-      <div class="f"><div class="ic">📋</div><h3>Listas y guardadas</h3><p>Organiza tus rutas en listas y tenlas siempre en el móvil, aunque no haya conexión.</p></div>
+<section class="busca" id="rutas">
+  <div class="ancho">
+    <div class="cab">
+      <h2>¿Por dónde quieres andar?</h2>
+      <p>Hay más de 3.400 senderos GR, PR y SL, con su mapa, su perfil y su GPX. Son los oficiales de la federación de montaña y se actualizan cada semana.</p>
     </div>
+    <form class="caja" id="buscador" role="search">
+      <label class="oculto" for="q">Buscar un sendero</label>
+      <input id="q" type="search" placeholder="Un pueblo, una provincia o un sendero, como GR 7" autocomplete="off" enterkeyhint="search">
+      <button class="boton">Buscar</button>
+    </form>
+    <ul class="rutas" id="lista"></ul>
+    <p class="estado" id="estado" role="status"></p>
   </div>
 </section>
 
-<section id="descargar" class="dl">
-  <div class="wrap">
-    <h2>Instálala en tu móvil</h2>
-    <p class="sub">Ivaruta no está en las tiendas de apps. Se instala directamente desde aquí, gratis.</p>
-    <div>
-      <div class="box">
-        <h3>🤖 Android</h3>
-        <ol>
-          <li>Pulsa <b>Descargar APK</b> desde el móvil.</li>
-          <li>Abre el archivo <b>Ivaruta.apk</b> que se ha descargado.</li>
-          <li>Si Android lo pide, permite <b>instalar apps de origen desconocido</b>.</li>
-          <li>Pulsa <b>Instalar</b>. Necesitas Android 8.0 o superior.</li>
-        </ol>
-        <a class="btn pri" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">⬇ Descargar APK</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="novedades">
-  <div class="wrap">
-    <h2>Novedades</h2>
-    <p class="sub">Cada vez que se sube código nuevo, GitHub compila un APK nuevo y el botón de descarga lleva siempre a la última versión.</p>
-    <div class="log">
-      <div class="box">
-        <h3>Versión 1.3.3 <span class="tag">Actual</span></h3>
+<section class="dia" id="app">
+  <div class="ancho">
+    <h2>Te acompaña desde que la eliges hasta que vuelves a casa</h2>
+    <article class="momento">
+      <div class="t">
+        <h3>Antes de salir, sabes a qué vas</h3>
         <ul>
-          <li><b>Mapa más limpio:</b> botones + y − redondeados, créditos legibles sobre cualquier mapa y escala arriba a la izquierda.</li>
-          <li><b>Filtros de selección múltiple</b> (1.3.1): varios tipos de ruta, comunidades, provincias y actividades a la vez.</li>
-          <li><b>Fotos para todos los senderos:</b> si no hay foto de paisaje, se usa la del pueblo de salida, con su autor y licencia.</li>
-          <li><b>GPX compartidos:</b> acepta archivos GPX desde cualquier app (Descargas, WhatsApp…).</li>
-          <li><b>Importar desde un enlace:</b> pega o comparte el enlace de una ruta, descarga su GPX con tu cuenta y Ivaruta lo importa.</li>
+          <li><b>Si te da tiempo.</b> Calcula lo que se tarda contando la subida y te avisa si se te hará de noche.</li>
+          <li><b>Qué tiempo hará</b> en el punto de salida, a su altitud y no a la del pueblo de al lado.</li>
+          <li><b>Lo que cuesta.</b> El perfil enseña con colores dónde están las cuestas de verdad.</li>
+          <li><b>El mapa, contigo.</b> Lo descargas una vez y ya no necesitas cobertura.</li>
         </ul>
       </div>
-      <div class="box">
-        <h3>Versión 1.3.0</h3>
+      <div class="movil"><img src="/img/captura-ficha.webp" width="539" height="1168" loading="lazy" alt="Ficha de la etapa Pitres – Soportújar del GR 7: 11,7 km, 983 m de subida, previsión del tiempo y hora a la que anochece"></div>
+    </article>
+    <article class="momento">
+      <div class="t">
+        <h3>En el camino, vas tranquilo</h3>
         <ul>
-          <li><b>Mapas del IGN:</b> Mapa Topográfico Nacional y foto aérea del PNOA.</li>
-          <li><b>Rutas sin conexión:</b> guarda la ruta y el mapa de 1,5 km a cada lado del trazado (5–30 MB por ruta).</li>
-          <li><b>Descarga automática</b> del mapa al pulsar «Seguir ruta».</li>
-          <li><b>Nuevo diseño</b> de la ficha y de las listas de rutas.</li>
+          <li><b>Te avisa si te desvías.</b> Vibra, y si quieres habla. Tú eliges a cuántos metros, de 15 a 200.</li>
+          <li><b>Sabes lo que queda:</b> kilómetros, metros por subir y a qué hora llegas.</li>
+          <li><b>Graba con la pantalla apagada.</b> Si el móvil cierra la app, no se pierde nada.</li>
+          <li><b>Un botón de emergencia</b> llama al 112 y te da las coordenadas para dictarlas.</li>
         </ul>
       </div>
-    </div>
-    <p style="margin-top:22px"><a href="https://github.com/ivarrado/ivaruta#-funciones">Ver el historial completo de versiones →</a></p>
+      <div class="movil"><img src="/img/captura-desvio.webp" width="539" height="1168" loading="lazy" alt="La app avisa en amarillo: te has salido de la ruta, está a 69 m, detrás de ti"></div>
+    </article>
+    <article class="momento">
+      <div class="t">
+        <h3>Al volver, la ruta es tuya</h3>
+        <ul>
+          <li><b>Se queda en tu móvil.</b> No hace falta cuenta para grabar, guardar ni seguir rutas.</li>
+          <li><b>La compartes si quieres.</b> Al publicarla se ocultan el principio, el final y las horas, para que nadie sepa dónde vives.</li>
+          <li><b>Ves tu año:</b> kilómetros, desnivel y rutas, mes a mes.</li>
+          <li><b>Entra y sale en GPX,</b> el formato que usan los relojes y las demás apps.</li>
+        </ul>
+      </div>
+      <div class="movil"><img src="/img/captura-perfil.webp" width="539" height="1168" loading="lazy" alt="Perfil con el resumen del año y las rutas grabadas"></div>
+    </article>
   </div>
 </section>
 
-<section id="permisos" class="alt">
-  <div class="wrap">
-    <h2>Permisos y privacidad</h2>
-    <p class="sub">Ivaruta solo pide lo que necesita para grabar y seguir rutas. No tiene anuncios ni rastreadores, y no usa servicios de Google para el GPS.</p>
-    <table class="perm">
-      <tr><td>📍 Ubicación precisa</td><td>Para grabar la ruta con el GPS y saber si te sales del trazado. También en segundo plano, con la pantalla apagada, mientras grabas.</td></tr>
-      <tr><td>🔔 Notificaciones</td><td>Muestra la grabación en curso y los avisos de la ruta que sigues.</td></tr>
-      <tr><td>📳 Vibración</td><td>Para avisarte sin mirar el móvil cuando te sales de la ruta o llegas a un waypoint.</td></tr>
-      <tr><td>🌐 Internet</td><td>Para cargar mapas, buscar rutas y publicar las tuyas. Sin conexión, la app sigue grabando.</td></tr>
-      <tr><td>📷 Cámara</td><td>Solo cuando tú decides hacer una foto para un waypoint. Usa la cámara del sistema.</td></tr>
-      <tr><td>👤 Cuenta (opcional)</td><td>Solo hace falta para publicar rutas, comentar y seguir a otros. Sin cuenta puedes grabar, seguir rutas y usar GPX. Nadie más puede editar tus rutas, fotos ni comentarios.</td></tr>
-    </table>
-  </div>
-</section>
-
-<section id="preguntas">
-  <div class="wrap">
-    <h2>Preguntas frecuentes</h2>
-    <p class="sub">Lo que más se pregunta antes de instalarla.</p>
-    <details><summary>¿Es gratis de verdad?</summary><p>Sí. Ivaruta es gratis, sin anuncios ni versión de pago. Es software libre con licencia GPL-3.0.</p></details>
-    <details><summary>¿Por qué no está en Google Play?</summary><p>Es un proyecto de clase. Se instala con el archivo APK de esta página.</p></details>
-    <details><summary>Android dice que el archivo puede ser peligroso. ¿Es seguro?</summary><p>Android avisa con cualquier app que no viene de Google Play. El APK se compila automáticamente en GitHub a partir del código público, así que cualquiera puede revisar qué hace.</p></details>
-    <details><summary>¿Funciona sin cobertura?</summary><p>Sí. El GPS, la grabación y los avisos de «te has salido de la ruta» funcionan sin internet. Para ver el mapa sin conexión, descarga antes la ruta desde su ficha.</p></details>
-    <details><summary>¿Gasta mucha batería?</summary><p>Grabar con GPS siempre consume batería. Ivaruta usa el GPS del propio móvil, sin servicios extra. En rutas largas conviene llevar una batería externa.</p></details>
-    <details><summary>¿Puedo usar mis rutas de otras apps?</summary><p>Sí. Ivaruta importa y exporta archivos GPX, el formato estándar que usan casi todas las apps de rutas y los relojes GPS. También puedes pegar el enlace de una ruta publicada en otra web: Ivaruta abre su página, descargas el GPX con tu cuenta y se importa solo. Desde otra app, pulsa «Compartir» en la ruta y elige Ivaruta.</p></details>
-    <details><summary>¿Qué no incluye?</summary><p>No tiene identificador de cimas con realidad aumentada, planificador automático de rutas, seguimiento en directo ni envío a relojes Garmin.</p></details>
-    <details><summary>¿Los datos de los senderos son oficiales?</summary><p>Los senderos homologados salen del producto «Senderos FEDME» del Centro de Descargas del CNIG (IGN) y se revisan cada semana. Aun así, comprueba siempre la señalización y la información oficial antes de salir.</p></details>
-  </div>
-</section>
-
-<section id="codigo">
-  <div class="wrap open">
+<section class="marca-fondo gratis">
+  <div class="ancho">
+    <h2>Los mapas sin cobertura y los avisos no se pagan aparte</h2>
     <div>
-      <h2>Libre y de código abierto</h2>
-      <p class="sub" style="margin-bottom:24px">Ivaruta es un proyecto de clase hecho desde cero. Todo el código está publicado: puedes estudiarlo, cambiarlo y compartirlo.</p>
-      <ul>
-        <li><b>Licencia GPL-3.0.</b> Tus versiones también tienen que ser libres.</li>
-        <li><b>Sin anuncios ni rastreo.</b> Los mapas por defecto son libres.</li>
-        <li><b>Tus datos protegidos.</b> Solo tú puedes editar tus rutas, tus fotos y tus comentarios.</li>
-      </ul>
-      <div class="tech"><span>Kotlin</span><span>Jetpack Compose</span><span>Room</span><span>osmdroid</span><span>Supabase</span><span>Leaflet</span><span>GitHub Actions</span></div>
-      <p style="margin-top:28px"><a class="btn sec" style="border:1.5px solid var(--line)" href="https://github.com/ivarrado/ivaruta">Ver el código en GitHub →</a></p>
+      <p>Que el mapa funcione sin cobertura y que el móvil te avise si te pierdes es lo que hace falta en el monte. Por eso va incluido, sin límite de rutas y sin anuncios.</p>
+      <p>El código es libre (GPL-3.0) y cualquiera puede <a href="https://github.com/ivarrado/ivaruta">revisarlo en GitHub</a>. Tu ubicación no se vende ni se comparte: <a href="/privacidad/">así tratamos tus datos</a>.</p>
     </div>
-    <div class="code" aria-label="Ejemplo de cómo compilar Ivaruta">
-      <span class="c"># Compílala tú mismo</span><br>
-      git clone https://github.com/ivarrado/ivaruta<br>
-      cd ivaruta<br>
-      ./gradlew assembleDebug<br><br>
-      <span class="c"># Cada cambio en main genera</span><br>
-      <span class="c"># un APK nuevo automáticamente</span>
+  </div>
+</section>
+
+<section class="instala" id="instalar">
+  <div class="ancho">
+    <div>
+      <h2>Instálala en un minuto</h2>
+      <ol>
+        <li><div><b>Descarga el archivo</b> desde el móvil con el botón de aquí abajo.</div></li>
+        <li><div><b>Ábrelo.</b> Android te preguntará si dejas que el navegador instale apps. Acepta: lo pregunta con todo lo que no viene de Google Play.</div></li>
+        <li><div><b>Pulsa Instalar.</b> Si ya tenías Ivaruta, se actualiza encima y conservas tus rutas.</div></li>
+      </ol>
+      <a class="boton" href="https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk">Descargar Ivaruta</a>
+      <p class="version" id="version">Para Android 8 o superior.</p>
+    </div>
+    <figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><title>Código QR de ivaruta.app</title><path stroke="#0f3d3a" d="M0 0.5h7m1 0h2m1 0h2m2 0h1m2 0h2m2 0h7m-29 1h1m5 0h1m1 0h1m1 0h1m3 0h4m1 0h1m2 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h1m1 0h1m5 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h2m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h1m2 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h3m1 0h5m1 0h1m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h1m2 0h6m1 0h1m-20 1h2m1 0h1m1 0h2m1 0h3m3 0h1m1 0h1m2 0h1m1 0h1m1 0h5m-25 1h1m2 0h4m1 0h7m1 0h3m2 0h1m2 0h1m-27 1h2m1 0h2m3 0h1m4 0h1m1 0h2m4 0h2m1 0h3m-29 1h1m1 0h1m4 0h1m2 0h3m1 0h2m1 0h1m1 0h1m1 0h4m2 0h1m-28 1h4m2 0h1m1 0h7m2 0h1m4 0h2m1 0h1m-25 1h1m1 0h1m4 0h2m1 0h1m4 0h3m1 0h4m4 0h1m-28 1h1m4 0h2m2 0h2m1 0h6m2 0h1m1 0h1m2 0h3m-27 1h1m4 0h1m1 0h1m2 0h6m1 0h1m1 0h3m-22 1h6m2 0h3m1 0h2m2 0h5m2 0h1m2 0h1m-27 1h1m1 0h1m2 0h1m3 0h2m1 0h2m1 0h1m2 0h1m1 0h1m2 0h1m1 0h2m-29 1h1m1 0h5m3 0h1m1 0h2m6 0h2m1 0h1m2 0h3m-28 1h4m2 0h2m2 0h2m1 0h2m1 0h4m1 0h2m1 0h1m-26 1h1m1 0h1m1 0h3m1 0h3m2 0h1m2 0h2m2 0h5m2 0h1m-20 1h1m1 0h1m3 0h1m2 0h4m3 0h1m2 0h2m-29 1h7m1 0h3m1 0h1m5 0h3m1 0h1m1 0h1m1 0h3m-29 1h1m5 0h1m2 0h4m2 0h1m1 0h1m2 0h1m3 0h1m2 0h2m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h2m2 0h1m1 0h1m1 0h6m1 0h1m-28 1h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h3m2 0h2m2 0h1m1 0h1m-27 1h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m2 0h1m3 0h3m2 0h1m-29 1h1m5 0h1m1 0h5m1 0h1m1 0h2m2 0h2m1 0h1m1 0h1m1 0h1m-28 1h7m2 0h1m1 0h1m2 0h4m1 0h3m2 0h1m2 0h2"/></svg><figcaption>¿Estás en el ordenador? Apunta con la cámara del móvil.</figcaption></figure>
+  </div>
+</section>
+
+<section class="dudas" id="dudas">
+  <div class="ancho">
+    <h2>Preguntas</h2>
+    <div>
+      <details><summary>¿Funciona de verdad sin cobertura?</summary><p>Sí. El GPS no usa internet: la grabación, el seguimiento y los avisos funcionan igual. Lo único que hay que preparar antes es el mapa, y se descarga desde la ficha de la ruta.</p></details>
+      <details><summary>¿Cuánta batería gasta?</summary><p>El GPS siempre gasta. En Ajustes puedes elegir entre tres modos: uno preciso, uno equilibrado para caminar y otro de ahorro para jornadas largas. Con la pantalla apagada dura mucho más. En rutas de todo el día, lleva una batería externa.</p></details>
+      <details><summary>¿De dónde salen los senderos?</summary><p>De los senderos homologados de la FEDME que publica el Centro de Descargas del CNIG (Instituto Geográfico Nacional). Aun así, un sendero puede cortarse o cambiar: mira siempre la señalización y la información oficial antes de salir.</p></details>
+      <details><summary>¿Puedo traer mis rutas de otra app?</summary><p>Sí, en archivos GPX. Compártelos con Ivaruta desde cualquier app o impórtalos desde tu perfil.</p></details>
+      <details><summary>¿Es segura si no está en Google Play?</summary><p>El archivo se compila en GitHub a partir del código público, así que cualquiera puede comprobar qué lleva. Descárgalo solo desde esta página.</p></details>
+      <details><summary>¿Hay versión para iPhone?</summary><p>No, de momento solo para Android. Desde un iPhone puedes ver cualquier ruta en esta web y descargar su GPX.</p></details>
+      <details><summary>¿Cómo borro mi cuenta?</summary><p>En la app, en Perfil, Ajustes, Borrar mi cuenta. Se borra todo lo que hayas publicado. Si ya no tienes la app, <a href="/privacidad/#borrar">pídelo por correo</a>.</p></details>
     </div>
   </div>
 </section>
 </main>
 
-<footer>
-  <div class="wrap row">
+<footer class="marca-fondo">
+  <div class="ancho">
     <div>
-      <p><b style="color:#fff">Ivaruta</b> · Hecho por <a href="https://github.com/ivarrado">@ivarrado</a>, 2026</p>
-      <p>Contacto: <a href="mailto:yo@ivarrado.me">yo@ivarrado.me</a></p>
+      <img src="/img/logotipo-claro.svg" alt="Ivaruta" width="130" height="32" loading="lazy">
+      <p style="margin-top:18px">Hecha por <a href="https://github.com/ivarrado">ivarrado</a>, en Granada.</p>
+      <p><a href="mailto:yo@ivarrado.me">yo@ivarrado.me</a></p>
+      <p><a href="/privacidad/">Privacidad</a></p>
+      <p><a href="https://github.com/ivarrado/ivaruta">Código fuente</a></p>
     </div>
-    <div style="max-width:520px">
-      <p>Mapas © colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC-BY-SA) e IGN (CC BY 4.0). Senderos © FEDME, del Centro de Descargas del CNIG.</p>
-      <p>Ivaruta es un proyecto educativo independiente.</p>
-    </div>
+    <small>
+      <p>Senderos © FEDME, del Centro de Descargas del CNIG (CC BY 4.0). Mapas © Instituto Geográfico Nacional (CC BY 4.0 scne.es), colaboradores de OpenStreetMap (ODbL) y OpenTopoMap (CC BY-SA). Previsión de MET Norway (CC BY 4.0). Fotos de Wikimedia Commons, con el nombre del autor y la licencia en cada ruta.</p>
+      <p>Los datos son orientativos. Antes de salir, consulta la información oficial y respeta la señalización.</p>
+    </small>
   </div>
 </footer>
 
-<script>
-fetch("https://api.github.com/repos/ivarrado/ivaruta/releases/latest").then(r=>r.ok?r.json():null).then(d=>{
-  if(!d)return;var a=(d.assets||[]).find(x=>x.name==="Ivaruta.apk");
-  if(a){document.getElementById("size").textContent="Ivaruta.apk · "+Math.round(a.size/1048576)+" MB";}
-  var f=new Date(d.published_at);if(!isNaN(f)){document.querySelectorAll(".meta").forEach(m=>m.textContent+=" · Actualizada el "+f.toLocaleDateString("es-ES"));}
-}).catch(()=>{});
+<script type="module">
+import { pide, nombre, filtro, km, metros, tiempo, nodo, segura } from "/js/comun.js";
+
+// ---------- Demostración del aviso de desvío ----------
+{
+  const P = [[-381,1125],[-293,1121],[-205,1168],[-96,1259],[-81,1337],[7,1314],[50,1320],[35,1365],[52,1377],[111,1272],[97,1153],[111,1118],[200,1118],[245,1086],[297,1006],[324,920],[289,832],[368,665],[368,567],[312,488],[312,436],[360,411],[416,411],[481,469],[551,494],[562,633],[604,633],[642,654],[652,720],[680,740],[673,789],[693,895],[728,943],[751,1063],[778,1063],[802,1032],[830,1025],[875,1049],[906,1005],[932,991],[976,1007],[1056,951],[1124,969],[1124,993],[1222,1008],[1253,1036],[1312,1163],[1308,1226],[1277,1274],[1282,1311],[1251,1387],[1241,1475]];
+  const M = 0.9545, PASOS = [15, 20, 30, 40, 50, 75, 100, 150, 200]; // metros por píxel del mapa; los mismos valores que en la app
+  const $ = (id) => document.getElementById(id), svg = document.querySelector("#lienzo svg"), demo = $("demo");
+  const d = "M" + P.map((p) => p.join(",")).join("L");
+  for (const i of ["banda", "borde", "ruta"]) $(i).setAttribute("d", d);
+  const BIEN = "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z", MAL = "M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z";
+  let yo = [751, 1063], limite = 40, fuera = false, tocado = false;
+
+  const cercano = ([x, y]) => {
+    let m = null;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [a, b] = P[i], dx = P[i + 1][0] - a, dy = P[i + 1][1] - b;
+      const t = Math.min(1, Math.max(0, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy))), q = [a + dx * t, b + dy * t], s = Math.hypot(x - q[0], y - q[1]);
+      if (!m || s < m.s) m = { s, q };
+    }
+    return m;
+  };
+  const rumbo = (q) => { const g = (Math.atan2(q[0] - yo[0], yo[1] - q[1]) * 180 / Math.PI + 360) % 360; return ["al norte", "al nordeste", "al este", "al sudeste", "al sur", "al suroeste", "al oeste", "al noroeste"][Math.round(g / 45) % 8]; };
+  const pinta = () => {
+    const c = cercano(yo), dist = Math.round(c.s * M), antes = fuera;
+    fuera = dist > limite;
+    $("yo").setAttribute("transform", `translate(${yo})`); $("yo").setAttribute("aria-valuenow", dist); $("yo").setAttribute("aria-valuetext", `A ${dist} metros del camino`);
+    $("banda").setAttribute("stroke-width", 2 * limite / M);
+    $("vuelta").setAttribute("d", fuera ? `M${yo}L${c.q}` : "");
+    demo.classList.toggle("fuera", fuera);
+    $("icono").setAttribute("d", fuera ? MAL : BIEN);
+    $("titulo").textContent = fuera ? "Te has salido de la ruta" : "Vas por el camino";
+    $("detalle").textContent = fuera ? `Está a ${dist} m, ${rumbo(c.q)}` : tocado ? (dist < 8 ? "Encima del trazado" : `A ${dist} m del trazado`) : "Arrastra el punto azul fuera de la ruta";
+    if (fuera && !antes && tocado) navigator.vibrate?.([250, 120, 250, 120, 250]);
+  };
+  const mueve = (e) => {
+    const r = svg.getBoundingClientRect(), k = 1360 / r.width;
+    yo = [Math.min(1330, Math.max(30, (e.clientX - r.left) * k)), Math.min(1080, Math.max(30, (e.clientY - r.top) * k))].map(Math.round); tocado = true; pinta();
+  };
+  svg.addEventListener("pointerdown", (e) => { svg.setPointerCapture(e.pointerId); mueve(e); });
+  svg.addEventListener("pointermove", (e) => { if (svg.hasPointerCapture(e.pointerId)) mueve(e); });
+  $("yo").addEventListener("keydown", (e) => {
+    const v = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key];
+    if (v) { e.preventDefault(); yo = [Math.min(1330, Math.max(30, yo[0] + v[0])), Math.min(1080, Math.max(30, yo[1] + v[1]))]; tocado = true; pinta(); }
+  });
+  $("limite").addEventListener("input", (e) => { limite = PASOS[e.target.value]; $("valor").textContent = `${limite} m`; pinta(); });
+  $("limite").dispatchEvent(new Event("input"));
+}
+
+// ---------- Buscador ----------
+{
+  const lista = document.getElementById("lista"), estado = document.getElementById("estado"), q = document.getElementById("q");
+  const CAMPOS = "select=id,name,ref,town,province,distance_m,elev_gain_m,total_time_s,cover_url";
+  const ELEGIDAS = ["2e207c68-fd4d-44b9-a0d1-c0ecc09ea2a8", "f41f0a26-8a08-45ee-885a-a9c7c5a3868d", "4354f673-121a-49e2-8af7-798dfc8d3998", "c0e7e3df-6b37-45f1-89a1-fe959fabc469", "24585a8d-30f4-4746-a3fb-41ced158530a", "b9f7d73d-f4e5-4249-abbc-80781bea0abe"];
+  const tarjeta = (t) => {
+    const n = nombre(t.name, t.ref), foto = segura(t.cover_url);
+    return nodo("li", {}, nodo("a", { href: `/ruta/?id=${t.id}` },
+      nodo("div", { className: "foto" }, foto && nodo("img", { src: foto, alt: "", loading: "lazy" }), n.matricula && nodo("span", { className: "tablilla", textContent: n.matricula })),
+      nodo("h3", { textContent: n.titulo }),
+      nodo("p", { textContent: [n.etapa, [t.town, t.province].filter(Boolean).join(", ")].filter(Boolean).join(". ") }),
+      nodo("p", { className: "d" }, nodo("span", { textContent: km(t.distance_m).join(" ") }), nodo("span", { textContent: `${metros(t.elev_gain_m).join(" ")} de subida` }))));
+  };
+  let vez = 0;
+  const carga = async (consulta, al) => {
+    const esta = ++vez; estado.textContent = "Buscando…";
+    try { const r = await pide(`trail_feed?${CAMPOS}&${consulta}`); if (esta === vez) { al(r); } }
+    catch { if (esta === vez) estado.textContent = "No se han podido cargar las rutas. Comprueba la conexión y vuelve a probar."; }
+  };
+  const inicio = () => carga(`id=in.(${ELEGIDAS})`, (r) => { lista.replaceChildren(...ELEGIDAS.map((i) => r.find((t) => t.id === i)).filter(Boolean).map(tarjeta)); estado.textContent = ""; });
+  const busca = () => {
+    const t = q.value.trim();
+    if (t.length < 2) return inicio();
+    carga(`${filtro(t)}&order=claps_count.desc,trail_rank.desc,id.asc&limit=25`, (r) => {
+      lista.replaceChildren(...r.slice(0, 24).map(tarjeta));
+      estado.textContent = r.length === 0 ? `Nada con «${t}». Prueba con el pueblo, la provincia o la matrícula, como «PR-A 84».` : r.length > 24 ? "Hay más. Afina la búsqueda o usa los filtros de la app." : r.length === 1 ? "1 ruta" : `${r.length} rutas`;
+    });
+  };
+  document.getElementById("buscador").addEventListener("submit", (e) => { e.preventDefault(); busca(); });
+  let pausa; q.addEventListener("input", () => { clearTimeout(pausa); pausa = setTimeout(busca, 450); });
+  inicio();
+}
+
+// ---------- Versión publicada ----------
+fetch("https://api.github.com/repos/ivarrado/ivaruta/releases/latest").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  const a = d?.assets?.find((x) => x.name === "Ivaruta.apk"), f = new Date(d?.published_at);
+  if (a && !isNaN(f)) document.getElementById("version").textContent = `Para Android 8 o superior. ${Math.round(a.size / 1048576)} MB, actualizada el ${f.toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}.`;
+}).catch(() => {});
 </script>
 </body>
 </html>

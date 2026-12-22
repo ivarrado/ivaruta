@@ -19,21 +19,21 @@ data class Wpt(
 )
 
 /** Actividades más habituales. */
-enum class Activity(val key: String, val label: String, val emoji: String) {
-    HIKING("hiking", "Senderismo", "🥾"),
-    TREKKING("trekking", "Trekking", "🎒"),
-    RUNNING("running", "Carrera", "🏃"),
-    TRAIL_RUNNING("trail_running", "Trail running", "⛰️"),
-    MTB("mtb", "Bicicleta de montaña", "🚵"),
-    ROAD_BIKE("road_bike", "Ciclismo", "🚴"),
-    WALKING("walking", "Paseo", "🚶"),
-    MOUNTAINEERING("mountaineering", "Alpinismo", "🧗"),
-    SKI("ski", "Esquí de montaña", "⛷️"),
-    SNOWSHOE("snowshoe", "Raquetas de nieve", "❄️"),
-    KAYAK("kayak", "Kayak", "🛶"),
-    HORSE("horse", "A caballo", "🐎"),
-    CAR("car", "Coche / 4x4", "🚙"),
-    MOTO("moto", "Moto", "🏍️");
+enum class Activity(val key: String, val label: String) {
+    HIKING("hiking", "Senderismo"),
+    TREKKING("trekking", "Trekking"),
+    RUNNING("running", "Carrera"),
+    TRAIL_RUNNING("trail_running", "Trail running"),
+    MTB("mtb", "Bicicleta de montaña"),
+    ROAD_BIKE("road_bike", "Ciclismo"),
+    WALKING("walking", "Paseo"),
+    MOUNTAINEERING("mountaineering", "Alpinismo"),
+    SKI("ski", "Esquí de montaña"),
+    SNOWSHOE("snowshoe", "Raquetas de nieve"),
+    KAYAK("kayak", "Kayak"),
+    HORSE("horse", "A caballo"),
+    CAR("car", "Coche / 4x4"),
+    MOTO("moto", "Moto");
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HIKING
@@ -49,23 +49,10 @@ object Difficulty {
 /** Tipos de waypoint para elegir al marcar un punto, como en la pantalla de grabación. */
 object WaypointTypes {
     val all = listOf(
-        "generic" to "📍 Punto",
-        "summit" to "🏔️ Cima",
-        "pass" to "⛰️ Collado",
-        "viewpoint" to "👁️ Mirador",
-        "fountain" to "💧 Fuente",
-        "intersection" to "🔀 Cruce",
-        "bridge" to "🌉 Puente",
-        "river" to "🏞️ Río",
-        "lake" to "🌊 Lago",
-        "waterfall" to "💦 Cascada",
-        "shelter" to "🛖 Refugio",
-        "parking" to "🅿️ Aparcamiento",
-        "picnic" to "🧺 Merendero",
-        "monument" to "🏛️ Monumento",
-        "danger" to "⚠️ Peligro",
-        "photo" to "📷 Foto",
+        "generic" to "Punto", "summit" to "Cima", "pass" to "Collado", "viewpoint" to "Mirador", "fountain" to "Fuente",
+        "intersection" to "Cruce", "bridge" to "Puente", "river" to "Río", "lake" to "Lago", "waterfall" to "Cascada",
+        "shelter" to "Refugio", "parking" to "Aparcamiento", "picnic" to "Merendero", "monument" to "Monumento",
+        "camping" to "Camping", "cave" to "Cueva", "danger" to "Peligro", "photo" to "Foto",
     )
-    fun label(type: String) = all.firstOrNull { it.first == type }?.second ?: "📍 Punto"
-    fun emoji(type: String) = label(type).substringBefore(' ')
+    fun label(type: String) = all.firstOrNull { it.first == type }?.second ?: "Punto"
 }

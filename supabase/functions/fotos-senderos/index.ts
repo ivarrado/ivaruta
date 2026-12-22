@@ -1,5 +1,5 @@
 // =========================================================
-// Maprog · foto de portada para los senderos homologados
+// Ivaruta: foto de portada para los senderos homologados
 // Busca en Wikimedia Commons fotos libres (CC0, dominio público, CC BY, CC BY-SA) tomadas junto al trazado,
 // se queda con paisajes y montaña (descarta iglesias por dentro, calles, mapas, escudos, retratos…)
 // y guarda el enlace, el autor y la licencia para mostrar el crédito en la app.
@@ -7,7 +7,7 @@
 // =========================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const UA = "Maprog/1.2 (app de senderismo; https://github.com/ivarrado/maprog)";
+const UA = "Ivaruta/2.0 (https://ivaruta.app; yo@ivarrado.me)";
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
 
 const BUENAS = /(sierra|pico|peak|monte|montaña|montana|mountain|muntanya|mendi|valle|vall|valley|barranco|barranc|gorge|ca[ñn][oó]n|desfiladero|congost|hoces|r[ií]o\b|riu\b|river|arroyo|cascada|salto de agua|waterfall|lago|laguna|estany|lake|ibón|embalse|pantano|bosque|forest|hayedo|pinar|robledal|encinar|paisaje|landscape|paisatge|vista|view|panor[aá]mic|sendero|senda|trail|path|camino|cam[ií] |cumbre|cima|puerto de|collado|coll |roca|rocas|acantilado|cliff|nieve|snow|naturaleza|nature|parque natural|natural park|paraje|mirador|cueva|dolina|meseta|dehesa|olivar|vi[ñn]edo|costa|cala |playa|monta|pirineo|pyrenees|pirineu|outlook|scenery|hills?\b|colina|cerro|tossal|serra\b|serran[ií]a|puig\b|penya|pe[ñn]a\b|picos|alpujarra|marisma|duna|garganta|cortado|tajo|sima|glaciar|circo de|prado|pradera|meadow|bosc\b|font\b|fuente|nacimiento)/i;

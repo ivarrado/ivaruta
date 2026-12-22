@@ -1,5 +1,5 @@
 // =========================================================
-// Maprog · importar los senderos homologados oficiales (GR, PR, SL) de la FEDME
+// Ivaruta: importar los senderos homologados oficiales (GR, PR, SL) de la FEDME
 // Fuente: «Senderos FEDME», Centro de Descargas del CNIG (IGN). Licencia CC BY 4.0 FEDME.
 // Cada archivo es una etapa completa (o el sendero entero si no tiene etapas), con altitudes.
 //
@@ -10,7 +10,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const LISTA_URL = "https://centrodedescargas.cnig.es/CentroDescargas/senderos-fedme-kml";
-const ATRIB = "Senderos homologados © FEDME · datos del Centro de Descargas del CNIG (IGN), CC BY 4.0";
+const ATRIB = "Senderos homologados © FEDME, datos del Centro de Descargas del CNIG (IGN), CC BY 4.0";
 const MAX_PUNTOS = 400;
 const TOLERANCIA_M = 8;
 
@@ -58,6 +58,11 @@ function aligerar(entrada: Pt[]): Pt[] {
   for (let tol = TOLERANCIA_M * 2; pts.length > max && tol < 200; tol *= 2) pts = simplificar(entrada, tol);
   return pts;
 }
+/** Algunos archivos oficiales traen huecos en la altitud (0, -9999 o un valor de relleno) que dan desniveles imposibles. */
+function altitudMala(pts: Pt[], sube: number, metros: number): boolean {
+  const e = pts.map((p) => p.ele).sort((a, b) => a - b), mediana = e[e.length >> 1];
+  return e[0] < -20 || e[e.length - 1] > 3800 || (e[0] <= 0 && mediana > 50 && pts.filter((p) => p.ele === 0).length > 0) || sube > 0.35 * metros;
+}
 function dificultad(km: number, desnivel: number): number {
   const s = km + desnivel / 100;
   return s < 10 ? 1 : s < 18 ? 2 : s < 28 ? 3 : s < 40 ? 4 : 5;
@@ -71,7 +76,7 @@ const decodeHtml = (s: string) => s.replace(/&amp;/g, "&").replace(/&lt;/g, "<")
 
 /** Paso 1: lista oficial de archivos (una etapa por archivo). */
 async function lista(sb: SB) {
-  const r = await fetch(LISTA_URL, { headers: { "User-Agent": "Maprog (importador de senderos FEDME)" }, signal: AbortSignal.timeout(90000) });
+  const r = await fetch(LISTA_URL, { headers: { "User-Agent": "Ivaruta (importador de senderos FEDME; https://ivaruta.app)" }, signal: AbortSignal.timeout(90000) });
   if (!r.ok) throw new Error("CNIG respondió " + r.status);
   const html = await r.text();
   const re = /data-th="Archivo"[^>]*>\s*([^<]+?\.kml)\s*<\/td>[\s\S]{0,600}?href="(https:\/\/centrodedescargas\.cnig\.es\/CentroDescargasRWS\/rest\/descargarArchivo\/[^"]+)"/g;
@@ -92,7 +97,7 @@ async function lista(sb: SB) {
     const { error } = await sb.from("fedme_queue").upsert(cambios.slice(i, i + 500), { onConflict: "file" });
     if (error) throw new Error(error.message);
   }
-  // Etapas que ya no están en la lista oficial: se quitan de Maprog
+  // Etapas que ya no están en la lista oficial: se quitan de Ivaruta
   const actuales = new Set(filas.map((f) => f.file));
   const retiradas = [...prev.keys()].filter((f) => !actuales.has(f));
   for (const f of retiradas) {
@@ -120,7 +125,7 @@ async function kml(sb: SB, lote: number) {
     const marcar = (status: string, info?: string) =>
       sb.from("fedme_queue").update({ status, info: info ?? null, updated_at: new Date().toISOString() }).eq("file", c.file);
     try {
-      const r = await fetch(c.url, { headers: { "User-Agent": "Maprog (importador de senderos FEDME)" }, signal: AbortSignal.timeout(30000) });
+      const r = await fetch(c.url, { headers: { "User-Agent": "Ivaruta (importador de senderos FEDME; https://ivaruta.app)" }, signal: AbortSignal.timeout(30000) });
       if (!r.ok) { await marcar("error", "HTTP " + r.status); continue; }
       const txt = await r.text();
       const dato = (n: string) => decodeHtml((txt.match(new RegExp(`<SimpleData name="${n}">([^<]*)</SimpleData>`)) ?? [])[1] ?? "").trim();
@@ -139,10 +144,12 @@ async function kml(sb: SB, lote: number) {
       const metros = longitud(crudo);
       // Desnivel con el trazado completo (umbral de 5 m para no sumar ruido)
       let sube = 0, baja = 0, refEle = crudo[0].ele;
-      const conAltitud = crudo.some((p) => p.ele !== 0);
+      let conAltitud = crudo.some((p) => p.ele !== 0);
       if (conAltitud) for (const p of crudo) {
         if (p.ele - refEle >= 5) { sube += p.ele - refEle; refEle = p.ele; } else if (refEle - p.ele >= 5) { baja += refEle - p.ele; refEle = p.ele; }
       }
+      // Sin altitud fiable se guarda sin ella y el importador la calcula después con un modelo del terreno
+      if (conAltitud && altitudMala(crudo, sube, metros)) { conAltitud = false; sube = 0; baja = 0; for (const p of crudo) p.ele = 0; }
       const pts = aligerar(crudo);
       const ini = pts[0], fin = pts[pts.length - 1];
       const { data: cerca } = await sb.from("places").select("name, lat, lon, province, community")
@@ -162,8 +169,8 @@ async function kml(sb: SB, lote: number) {
         distance_m: Math.round(metros),
         elev_gain_m: Math.round(sube),
         elev_loss_m: Math.round(baja),
-        max_ele_m: conAltitud ? Math.max(...eles) : null,
-        min_ele_m: conAltitud ? Math.min(...eles) : null,
+        max_ele_m: conAltitud ? Math.max(...eles) : 0,
+        min_ele_m: conAltitud ? Math.min(...eles) : 0,
         moving_time_s: tiempo(km, sube, baja),
         total_time_s: tiempo(km, sube, baja),
         circular: dist(ini, fin) < 300,

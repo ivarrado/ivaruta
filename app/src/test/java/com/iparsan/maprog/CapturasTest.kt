@@ -1,0 +1,168 @@
+package com.iparsan.maprog
+
+import android.Manifest
+import android.location.Location
+import android.location.LocationManager
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.iparsan.maprog.recording.Ajustes
+import com.iparsan.maprog.recording.FollowTarget
+import com.iparsan.maprog.recording.Recorder
+import com.iparsan.maprog.remote.Social
+import com.iparsan.maprog.ui.MainActivity
+import com.iparsan.maprog.ui.components.MapLayer
+import com.iparsan.maprog.ui.components.MapPrefs
+import com.iparsan.maprog.util.TrackMath
+import com.iparsan.maprog.util.TrackPt
+import com.iparsan.maprog.util.Wpt
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * Capturas de las pantallas reales de la app, con rutas, fotos y mapas de verdad. Necesita internet, así que
+ * solo se ejecuta si se pide: ./gradlew testWebDebugUnitTest --tests '*CapturasTest*' -Pcapturas
+ * Las imágenes quedan en app/build/capturas.
+ */
+@OptIn(ExperimentalTestApi::class, com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = MaprogApp::class, qualifiers = "es-rES-w392dp-h850dp-normal-long-notround-any-440dpi-keyshidden-nonav")
+class CapturasTest {
+    @get:Rule val pantalla = createEmptyComposeRule()
+    private lateinit var escena: ActivityScenario<MainActivity>
+    private val app get() = ApplicationProvider.getApplicationContext<MaprogApp>()
+
+    @Before fun prepara() {
+        Assume.assumeTrue(System.getProperty("capturas") != null)
+        // Robolectric no pasa por androidx.startup
+        for (c in listOf("com.russhwolf.settings.SettingsInitializer", "io.github.jan.supabase.auth.SupabaseInitializer", "io.github.jan.supabase.storage.SupabaseInitializer"))
+            @Suppress("UNCHECKED_CAST") androidx.startup.AppInitializer.getInstance(app).initializeComponent(Class.forName(c) as Class<out androidx.startup.Initializer<Any>>)
+        com.iparsan.maprog.ui.components.Connectivity.online.value = true
+        Recorder.reset()
+        Ajustes.cambia { it.copy(bienvenidaVista = true) }
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        val lm = app.getSystemService(LocationManager::class.java)
+        shadowOf(lm).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) shadowOf(lm).setLastKnownLocation(p, Location(p).apply { latitude = 37.135; longitude = -3.47; accuracy = 8f; time = System.currentTimeMillis() })
+    }
+    @After fun cierra() { if (::escena.isInitialized) escena.close(); Recorder.reset() }
+
+    private fun abre() { escena = ActivityScenario.launch(MainActivity::class.java) }
+    /** Deja pasar tiempo de verdad (red, mapas, fotos) mientras la app sigue dibujando. */
+    private fun espera(ms: Long = 6000) { val fin = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < fin) { pantalla.waitForIdle(); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60)); Thread.sleep(50) } }
+    private fun hasta(m: SemanticsMatcher, ms: Long = 30_000) { val fin = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < fin && pantalla.onAllNodes(m).fetchSemanticsNodes().isEmpty()) espera(200) }
+    private fun foto(nombre: String) {
+        // Robolectric solo dibuja al capturar, y osmdroid solo pide las teselas al dibujar: se dibuja varias veces
+        repeat(3) { captureScreenRoboImage("build/capturas/$nombre.png"); espera(3500) }
+        escena.onActivity { a -> fun v(x: android.view.View) { x.invalidate(); (x as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) v(g.getChildAt(i)) } }; v(a.window.decorView) }
+        espera(300); captureScreenRoboImage("build/capturas/$nombre.png")
+    }
+    private fun toca(texto: String) { pantalla.onAllNodes(hasText(texto) and hasClickAction()).onFirst().performClick(); espera(600) }
+
+    private fun graba(id: String, nombre: String, hastaFraccion: Double = 1.0, dias: Int = 1, foto: Boolean = false): Long = runBlocking {
+        val t = app.repo.loadRemote(id)!!
+        val pts = densa(t.points, hastaFraccion, System.currentTimeMillis() - dias * 86_400_000L)
+        val st = TrackMath.stats(pts)
+        app.repo.saveRecorded(nombre, "", t.activity, 2, false, pts, if (foto) t.waypoints else emptyList(), st, st.movingTimeS + 1200)
+    }
+    /** Convierte los puntos separados de la ruta oficial en una caminata con un punto cada 12 m. */
+    private fun densa(p: List<TrackPt>, fraccion: Double, inicio: Long): List<TrackPt> {
+        val tope = TrackMath.cumulative(p).last() * fraccion; val out = ArrayList<TrackPt>(); var m = 0.0; var ms = inicio
+        for ((a, b) in p.zipWithNext()) { val d = TrackMath.distance(a, b); val n = (d / 12).toInt().coerceAtLeast(1)
+            for (i in 0 until n) { val f = i.toDouble() / n; if (m > tope) return out
+                val sube = (b.ele - a.ele) / d.coerceAtLeast(1.0); ms += ((d / n) / (1.35 - 2.2 * sube.coerceIn(0.0, 0.35)) * 1000).toLong(); m += d / n
+                out += TrackPt(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, a.ele + (b.ele - a.ele) * f, ms) } }
+        return out
+    }
+
+    private fun explora(sufijo: String) {
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); espera(9000); foto("explora-$sufijo")
+        toca("Mapa"); espera(9000); foto("explora-mapa-$sufijo")
+    }
+    @Test fun explora_claro() = explora("claro")
+    @Test @Config(qualifiers = "+night") fun explora_oscuro() = explora("oscuro")
+
+    @Test fun explora_busca() {
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction())
+        toca("Filtros"); espera(1500); foto("filtros")
+    }
+    @Test fun busca() {
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction())
+        pantalla.onAllNodes(hasSetTextAction()).onFirst().performTextInput("lanjaron"); espera(12000); foto("busca")
+    }
+
+    private fun detalle(sufijo: String) {
+        // La función «tiempo» de supabase/functions, si se está ejecutando en local
+        System.getenv("TIEMPO_LOCAL")?.let { com.iparsan.maprog.remote.Meteo.origen = it }
+        escena = ActivityScenario.launch(android.content.Intent(app, MainActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).setData(android.net.Uri.parse("https://ivaruta.app/ruta/?id=$PITRES")))
+        hasta(hasText("Seguir ruta")); espera(9000); foto("detalle-$sufijo")
+        pantalla.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.12f, durationMillis = 900) }; espera(6000); foto("detalle2-$sufijo")
+        pantalla.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.1f, durationMillis = 900) }; espera(2500); foto("detalle3-$sufijo")
+        pantalla.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.1f, durationMillis = 900) }; espera(1500); foto("detalle4-$sufijo")
+    }
+    @Test fun detalle_claro() = detalle("claro")
+    @Test @Config(qualifiers = "+night") fun detalle_oscuro() = detalle("oscuro")
+
+    private fun siguiendo(fraccion: Double, fueraM: Double) {
+        val t = runBlocking { app.repo.loadRemote(PITRES)!! }
+        val pts = densa(t.points, fraccion, 0L)
+        val dura = pts.last().time; val inicio = System.currentTimeMillis() - dura
+        Recorder.setActivity("hiking")
+        Recorder.setFollow(FollowTarget(1, com.iparsan.maprog.util.Nombres.de(t.name).titulo, t.points, t.waypoints, t.activity)); Recorder.start(inicio)
+        for (p in pts) Recorder.onLocation(p.lat, p.lon, p.ele, 6f, 1.2f, inicio + p.time, rumbo = 230.0, ahora = inicio + p.time)
+        if (fueraM > 0) for (k in 1..12) { val u = pts.last(); Recorder.onLocation(u.lat - fueraM / 111_195 * k / 12, u.lon, u.ele, 6f, 1.2f, inicio + dura + k * 8000L, rumbo = 180.0, ahora = inicio + dura + k * 8000L) }
+    }
+    private fun graba(nombre: String, fraccion: Double = 0.62, fueraM: Double = 0.0, despues: () -> Unit = {}) {
+        siguiendo(fraccion, fueraM); com.iparsan.maprog.recording.RecordingService::class.java.name
+        abre(); espera(1500); if (pantalla.onAllNodes(hasText("Grabando") and hasClickAction()).fetchSemanticsNodes().isNotEmpty()) toca("Grabando"); espera(4000); foto(nombre); despues()
+    }
+    @Test fun graba_siguiendo() = graba("graba") { Recorder.pause(); espera(1500); foto("graba-pausa"); toca("Terminar"); espera(2500); foto("graba-guardar") }
+    @Test fun graba_fuera() = graba("graba-fuera", 0.4, 90.0)
+    @Test @Config(qualifiers = "+night") fun graba_oscuro() = graba("graba-oscuro")
+    private fun cimas(nombre: String, lat: Double, lon: Double) {
+        escena = ActivityScenario.launch(android.content.Intent(app, MainActivity::class.java).setAction("prueba.RUTA").putExtra("ruta", com.iparsan.maprog.ui.Routes.cimas(lat, lon)))
+        hasta(hasText("cimas a la vista", substring = true), 90_000); espera(1500); foto(nombre)
+    }
+    @Test fun cimas_veleta() = cimas("cimas-1", 37.0559, -3.3658)
+    @Test @Config(qualifiers = "+night") fun cimas_bubion() = cimas("cimas-2", 36.9489, -3.3560)
+    @Test fun cimas_tecla() = cimas("cimas-3", 40.8500, -3.9560)
+    @Test fun planificar() {
+        escena = ActivityScenario.launch(android.content.Intent(app, MainActivity::class.java).setAction("prueba.RUTA").putExtra("ruta", "plan")); espera(3000)
+        lateinit var vm: com.iparsan.maprog.ui.plan.PlanViewModel
+        com.iparsan.maprog.ui.plan.PlanViewModel.ultimo!!.let { vm = it }
+        escena.onActivity { vm.marca(36.9411, -3.3594); vm.marca(36.9489, -3.3553); vm.marca(36.9613, -3.3587) }
+        val fin = System.currentTimeMillis() + 60_000; while (System.currentTimeMillis() < fin && vm.plano.tramos.size < 2) espera(300)
+        println("PLAN ${vm.stats} ${vm.aviso}"); foto("plan-1")
+        escena.onActivity { vm.cierra() }; while (System.currentTimeMillis() < fin && vm.plano.tramos.size < 3) espera(300)
+        assert(vm.stats.circular); escena.onActivity { vm.quita(1) }; espera(9000); println("PLAN2 ${vm.plano.puntos.size} ${vm.plano.tramos.size} ${vm.stats}")
+        escena.onActivity { vm.deshace(); vm.deshace(); vm.deshace(); vm.circular(36.9411, -3.3594, 12.0) }; espera(15000); println("PLAN3 ${vm.stats} ${vm.aviso}"); foto("plan-2")
+    }
+    @Test fun capas() { abre(); espera(2000); toca("Grabar"); espera(3000); pantalla.onAllNodes(hasContentDescription("Elegir mapa", substring = true)).onFirst().performClick(); espera(5000); foto("capas"); MapPrefs.alterna(com.iparsan.maprog.ui.components.Encima.PENDIENTES); MapPrefs.alterna(com.iparsan.maprog.ui.components.Encima.SENDEROS); espera(500)
+        escena.close(); abre(); espera(1500); toca("Grabar"); espera(3000); foto("capas-puestas") }
+    @Test fun graba_libre() { abre(); toca("Grabar"); espera(8000); foto("graba-antes") }
+
+    @Test fun perfil() {
+        graba(PITRES, "Pitres a Soportújar con el instituto", 1.0, 3); graba("9e755dc5-4d50-403e-8921-fe816d445064", "Gollizno con niebla", 1.0, 20); graba("ec50b40d-1bf1-4602-afc1-178664456ef0", "Vuelta por Padul", 1.0, 47)
+        runBlocking { app.repo.loadRemote("9d9a6617-5c93-4a5d-8872-e534b6cca358")?.let { app.repo.saveRemote(it) } }
+        abre(); toca("Perfil"); espera(5000); foto("perfil")
+        pantalla.onAllNodes(hasContentDescription("Ajustes")).onFirst().performClick(); espera(2000); foto("ajustes")
+        pantalla.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.1f, durationMillis = 900) }; espera(1500); foto("ajustes2")
+    }
+    @Test @Config(qualifiers = "+night") fun perfil_vacio() { abre(); toca("Perfil"); espera(3000); foto("perfil-vacio-oscuro") }
+    @Test fun bienvenida() { Ajustes.cambia { it.copy(bienvenidaVista = false) }; abre(); espera(2500); foto("bienvenida1"); toca("Siguiente"); espera(1500); foto("bienvenida2"); toca("Siguiente"); espera(1500); foto("bienvenida3") }
+
+    private companion object { const val PITRES = "044e4281-6b32-48da-8827-0b89af595fca" }
+}

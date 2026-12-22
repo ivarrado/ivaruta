@@ -1,5 +1,9 @@
 package com.iparsan.maprog.recording
 
+import com.iparsan.maprog.util.Acumulador
+import com.iparsan.maprog.util.Avance
+import com.iparsan.maprog.util.FollowEvent
+import com.iparsan.maprog.util.Seguidor
 import com.iparsan.maprog.util.TrackMath
 import com.iparsan.maprog.util.TrackPt
 import com.iparsan.maprog.util.TrackStats
@@ -8,17 +12,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
+import kotlin.math.max
 
 enum class RecStatus { IDLE, RECORDING, PAUSED }
 
-/** Ruta que se está siguiendo (modo "Seguir ruta"). */
+/** Ruta que se está siguiendo (modo «Seguir ruta»). */
 data class FollowTarget(
     val trailId: Long,
     val name: String,
     val points: List<TrackPt>,
     val waypoints: List<Wpt>,
-    val cumulative: List<Double> = TrackMath.cumulative(points),
-)
+    val activity: String = "hiking",
+) {
+    val totalM: Double by lazy { TrackMath.cumulative(points).lastOrNull() ?: 0.0 }
+}
+
+/** Qué pasa con el GPS, para poder decírselo a quien está grabando. */
+enum class SenalGps { BUSCANDO, BUENA, DEBIL, APAGADO }
 
 data class RecState(
     val status: RecStatus = RecStatus.IDLE,
@@ -32,16 +43,20 @@ data class RecState(
     val lastLat: Double? = null,
     val lastLon: Double? = null,
     val lastEle: Double = 0.0,
+    val hayAltitud: Boolean = false,
+    /** Hacia dónde te mueves (grados), si vas andando */
+    val rumbo: Double? = null,
     val speedKmh: Double = 0.0,
     val accuracyM: Float = 0f,
+    val senal: SenalGps = SenalGps.BUSCANDO,
     val follow: FollowTarget? = null,
-    /** índice del punto de la ruta seguida al que has llegado */
-    val followIndex: Int = 0,
-    val offRouteM: Double = 0.0,
-    val nearWaypoint: String? = null,
+    val avance: Avance = Avance(),
+    val quedaM: Double = 0.0,
+    val quedaSubidaM: Double = 0.0,
+    val quedaBajadaM: Double = 0.0,
     val reversed: Boolean = false,
-    /** A cuántos metros de la ruta se considera que te has salido (y vibra el móvil). Se elige en la app. */
-    val offRouteLimitM: Double = DEFAULT_OFF_ROUTE_M,
+    /** La grabación venía de una sesión interrumpida: se avisa al usuario una vez */
+    val recuperada: Boolean = false,
 ) {
     val active get() = status != RecStatus.IDLE
     fun elapsedMs(now: Long = System.currentTimeMillis()): Long {
@@ -49,94 +64,198 @@ data class RecState(
         val end = if (status == RecStatus.PAUSED) pausedAt else now
         return (end - startedAt - pausedTotalMs).coerceAtLeast(0)
     }
-    val isOffRoute get() = follow != null && offRouteM > offRouteLimitM
-
-    companion object {
-        const val DEFAULT_OFF_ROUTE_M = 40.0
-        /** Distancias que se pueden elegir para el aviso de «te has salido de la ruta». */
-        val OFF_ROUTE_OPTIONS = listOf(15, 20, 30, 40, 50, 75, 100, 150, 200)
-    }
+    val isOffRoute get() = follow != null && avance.fuera
 }
 
 /**
- * Estado global de la grabación. El servicio en primer plano le pasa las posiciones GPS
- * y la interfaz lo observa. Así la grabación sigue aunque cierres la pantalla.
+ * Estado global de la grabación. El servicio en primer plano le pasa las posiciones GPS y la interfaz lo observa,
+ * así que la grabación sigue aunque cierres la pantalla. Todo queda además en el [Diario], por si Android cierra la app.
  */
 object Recorder {
     private val _state = MutableStateFlow(RecState())
     val state: StateFlow<RecState> = _state.asStateFlow()
-    private var prefs: android.content.SharedPreferences? = null
 
-    /** Carga los ajustes guardados (distancia del aviso de salirse de la ruta). */
-    fun init(context: android.content.Context) {
-        val p = context.getSharedPreferences("seguir_ruta", android.content.Context.MODE_PRIVATE)
-        prefs = p
-        val m = p.getInt("aviso_m", RecState.DEFAULT_OFF_ROUTE_M.toInt()).toDouble()
-        _state.update { it.copy(offRouteLimitM = m) }
+    private var diario: Diario? = null
+    private var suma = Acumulador()
+    private var seguidor: Seguidor? = null
+    private var corte = false          // el próximo punto empieza tramo
+    private var ultimaGps = 0L         // hora de la última posición del GPS
+    private var rechazadas = 0
+    private var sesionPendiente: Diario.Sesion? = null
+
+    fun init(carpeta: File) {
+        val d = Diario(File(carpeta, "en_curso.txt"))
+        diario = d
+        d.lee()?.let { restaura(it) }
     }
 
-    /** Cambia a cuántos metros de la ruta vibra el móvil, y lo guarda para la próxima vez. */
-    fun setOffRouteLimit(metros: Int) {
-        _state.update { it.copy(offRouteLimitM = metros.toDouble()) }
-        prefs?.edit()?.putInt("aviso_m", metros)?.apply()
+    /** Reconstruye la grabación que quedó a medias. */
+    private fun restaura(s: Diario.Sesion, ahora: Long = System.currentTimeMillis()) {
+        suma = Acumulador()
+        s.puntos.forEachIndexed { i, p -> suma.add(p, i in s.cortes) }
+        val u = s.puntos.lastOrNull()
+        // Si el corte ha sido de segundos, sigue grabando; si ha sido largo, queda en pausa en el último punto
+        val largo = ahora - s.ultimaSenal > 5 * 60_000
+        val pausada = s.pausada || largo
+        corte = true
+        sesionPendiente = s
+        _state.value = RecState(
+            status = if (pausada) RecStatus.PAUSED else RecStatus.RECORDING,
+            activity = s.actividad, points = s.puntos, waypoints = s.waypoints, startedAt = s.inicio,
+            pausedAt = if (s.pausada) s.pausadaDesde else if (largo) s.ultimaSenal else 0L,
+            pausedTotalMs = s.pausadoTotal, stats = suma.stats(),
+            lastLat = u?.lat, lastLon = u?.lon, lastEle = u?.ele ?: 0.0, hayAltitud = u != null && u.ele != 0.0,
+            recuperada = true,
+        )
+        if (!s.pausada && largo) diario?.pausa(s.ultimaSenal)
     }
 
-    fun setActivity(key: String) = _state.update { it.copy(activity = key) }
+    /** Ruta que se seguía en la sesión recuperada (hay que cargarla de la base de datos). */
+    fun rutaPorRecuperar(): Pair<Long, Boolean>? = sesionPendiente?.let { s -> s.rutaSeguida?.let { it to s.invertida } }.also { sesionPendiente = null }
 
-    fun setFollow(target: FollowTarget?) = _state.update { it.copy(follow = target, followIndex = 0, offRouteM = 0.0, reversed = false) }
+    fun avisoRecuperadaVisto() = _state.update { it.copy(recuperada = false) }
 
-    fun reverseFollow() = _state.update { s ->
-        val f = s.follow ?: return@update s
-        s.copy(follow = f.copy(points = f.points.reversed(), cumulative = TrackMath.cumulative(f.points.reversed())), reversed = !s.reversed, followIndex = 0)
+    fun setActivity(key: String) {
+        _state.update { it.copy(activity = key) }
+        if (_state.value.active) diario?.actividad(key)
     }
 
-    fun start() = _state.update {
-        it.copy(status = RecStatus.RECORDING, points = emptyList(), waypoints = emptyList(),
-            startedAt = System.currentTimeMillis(), pausedTotalMs = 0, stats = TrackStats())
-    }
-
-    fun pause() = _state.update { if (it.status == RecStatus.RECORDING) it.copy(status = RecStatus.PAUSED, pausedAt = System.currentTimeMillis()) else it }
-
-    fun resume() = _state.update {
-        if (it.status == RecStatus.PAUSED) it.copy(status = RecStatus.RECORDING, pausedTotalMs = it.pausedTotalMs + (System.currentTimeMillis() - it.pausedAt)) else it
-    }
-
-    fun addWaypoint(w: Wpt) = _state.update { it.copy(waypoints = it.waypoints + w) }
-
-    fun reset() { _state.value = RecState(activity = _state.value.activity, offRouteLimitM = _state.value.offRouteLimitM) }
-
-    /** Llega una posición nueva del GPS. Devuelve eventos para avisar (vibrar) desde el servicio. */
-    fun onLocation(lat: Double, lon: Double, ele: Double, accuracy: Float, speedMs: Float, time: Long): FollowEvent? {
-        var event: FollowEvent? = null
-        _state.update { s ->
-            var n = s.copy(lastLat = lat, lastLon = lon, lastEle = ele, accuracyM = accuracy, speedKmh = speedMs * 3.6)
-            if (s.status == RecStatus.RECORDING && accuracy < 35f) {
-                val p = TrackPt(lat, lon, ele, time)
-                val last = s.points.lastOrNull()
-                // Descarta saltos mínimos para no llenar el track de ruido estando parado
-                if (last == null || TrackMath.distance(last, p) >= 3.0) {
-                    val pts = s.points + p
-                    n = n.copy(points = pts, stats = TrackMath.stats(pts))
-                }
-            }
-            val f = s.follow
-            if (f != null && f.points.isNotEmpty()) {
-                // Busca el punto más cercano por delante (ventana) para no "saltar" en rutas que se cruzan
-                val (idx, d) = TrackMath.nearest(f.points, lat, lon, from = (s.followIndex - 20).coerceAtLeast(0), window = 400)
-                val (gIdx, gD) = if (d > 200) TrackMath.nearest(f.points, lat, lon) else idx to d
-                val wasOff = s.isOffRoute
-                val nowOff = gD > s.offRouteLimitM
-                val near = f.waypoints.firstOrNull { TrackMath.distance(it.lat, it.lon, lat, lon) < 30 }?.name
-                if (nowOff && !wasOff) event = FollowEvent.OFF_ROUTE
-                if (!nowOff && wasOff) event = FollowEvent.BACK_ON_ROUTE
-                if (near != null && near != s.nearWaypoint) event = FollowEvent.NEAR_WAYPOINT
-                if (gIdx >= f.points.size - 3 && s.followIndex < f.points.size - 3 && !nowOff) event = FollowEvent.FINISHED
-                n = n.copy(followIndex = maxOf(if (gD < 200) gIdx else s.followIndex, 0), offRouteM = gD, nearWaypoint = near)
-            }
-            n
+    fun setFollow(target: FollowTarget?, invertida: Boolean = false) {
+        val t = if (invertida && target != null) target.copy(points = target.points.reversed()) else target
+        seguidor = t?.let { Seguidor(it.points, it.waypoints) }
+        _state.update {
+            it.copy(follow = t, avance = Avance(), reversed = invertida, quedaM = seguidor?.total ?: 0.0,
+                quedaSubidaM = seguidor?.quedaSubidaM() ?: 0.0, quedaBajadaM = seguidor?.quedaBajadaM() ?: 0.0)
         }
-        return event
+        if (_state.value.active) diario?.ruta(t?.trailId, invertida)
+    }
+
+    fun reverseFollow() {
+        val s = _state.value
+        val f = s.follow ?: return
+        seguidor = Seguidor(f.points.reversed(), f.waypoints)
+        _state.update {
+            it.copy(follow = f.copy(points = f.points.reversed()), avance = Avance(), reversed = !s.reversed, quedaM = seguidor!!.total,
+                quedaSubidaM = seguidor!!.quedaSubidaM(), quedaBajadaM = seguidor!!.quedaBajadaM())
+        }
+        if (s.active) diario?.ruta(f.trailId, !s.reversed)
+    }
+
+    /** Deshacer el camino: sigue lo que llevas grabado, del final al principio. */
+    fun volverAlInicio(): Boolean {
+        val s = _state.value
+        if (s.points.size < 2) return false
+        setFollow(FollowTarget(-1, "Volver al inicio", TrackMath.simplify(s.points, 4.0).reversed(), emptyList(), s.activity))
+        return true
+    }
+
+    fun start(ahora: Long = System.currentTimeMillis()) {
+        suma = Acumulador(); corte = false; rechazadas = 0
+        val s = _state.value
+        diario?.empieza(ahora, s.activity)
+        s.follow?.let { diario?.ruta(it.trailId, s.reversed) }
+        _state.update {
+            it.copy(status = RecStatus.RECORDING, points = emptyList(), waypoints = emptyList(),
+                startedAt = ahora, pausedTotalMs = 0, stats = TrackStats(), recuperada = false)
+        }
+    }
+
+    fun pause(ahora: Long = System.currentTimeMillis()) {
+        if (_state.value.status != RecStatus.RECORDING) return
+        diario?.pausa(ahora)
+        _state.update { it.copy(status = RecStatus.PAUSED, pausedAt = ahora) }
+    }
+
+    fun resume(ahora: Long = System.currentTimeMillis()) {
+        if (_state.value.status != RecStatus.PAUSED) return
+        corte = true
+        diario?.sigue(ahora)
+        _state.update { it.copy(status = RecStatus.RECORDING, pausedTotalMs = it.pausedTotalMs + (ahora - it.pausedAt), recuperada = false) }
+    }
+
+    fun addWaypoint(w: Wpt) {
+        diario?.waypoint(w)
+        _state.update { it.copy(waypoints = it.waypoints + w) }
+    }
+
+    /** Termina la sesión. Solo se llama con la ruta ya guardada o descartada: borra el diario. */
+    fun reset() {
+        diario?.borra()
+        seguidor = null; suma = Acumulador(); corte = false
+        _state.update { RecState(activity = it.activity, lastLat = it.lastLat, lastLon = it.lastLon) }
+    }
+
+    fun senal(s: SenalGps) = _state.update { if (it.senal == s) it else it.copy(senal = s) }
+
+    /** Sin posiciones buenas desde hace un rato: el móvil está bajo techo, en un barranco… */
+    fun compruebaSenal(ahora: Long = System.currentTimeMillis()) {
+        val s = _state.value
+        if (s.active && s.senal == SenalGps.BUENA && ahora - ultimaGps > 30_000) senal(SenalGps.DEBIL)
+    }
+
+    /**
+     * Llega una posición. Devuelve los avisos que hay que dar.
+     * [gps]: viene del GPS y no de las antenas o el wifi, que pueden fallar por cientos de metros: esas solo
+     * sirven para situarte en el mapa mientras no hay GPS y nunca entran en la grabación.
+     */
+    fun onLocation(
+        lat: Double, lon: Double, ele: Double?, accuracy: Float, speedMs: Float, time: Long,
+        gps: Boolean = true, rumbo: Double? = null, ahora: Long = System.currentTimeMillis(),
+    ): List<FollowEvent> {
+        val s = _state.value
+        if (!gps) {
+            if (ahora - ultimaGps > 20_000) _state.update { it.copy(lastLat = lat, lastLon = lon, accuracyM = accuracy) }
+            return emptyList()
+        }
+        ultimaGps = ahora
+        var n = s.copy(
+            lastLat = lat, lastLon = lon, lastEle = ele ?: s.lastEle, hayAltitud = s.hayAltitud || ele != null, accuracyM = accuracy,
+            speedKmh = speedMs * 3.6, rumbo = if (speedMs > 0.5f && rumbo != null) rumbo else s.rumbo,
+            senal = if (accuracy <= 35f) SenalGps.BUENA else SenalGps.DEBIL,
+        )
+        if (s.status == RecStatus.RECORDING && accuracy < 35f) {
+            val p = TrackPt(lat, lon, n.lastEle, time)
+            val last = s.points.lastOrNull()
+            // Parado, el GPS «baila» unos metros: con peor precisión hace falta moverse más para contar un punto
+            val minimo = max(3.0, accuracy * 0.3)
+            val d = last?.let { TrackMath.distance(it, p) } ?: 0.0
+            val dt = last?.let { (time - it.time) / 1000.0 } ?: 0.0
+            // Un salto imposible (300 m en 2 s) es un error del GPS, salvo que se repita: entonces es que es verdad
+            val imposible = last != null && !corte && dt > 0 && d / dt > velocidadMaxima(s.activity) && ++rechazadas < 4
+            if ((last == null || d >= minimo || corte) && !imposible) {
+                val tramo = corte && last != null || rechazadas >= 4
+                rechazadas = 0; corte = false
+                // La primera altitud puede tardar unos segundos: los puntos de antes la heredan, para no
+                // contar como subida el salto de 0 a la altura real
+                val previos = if (!s.hayAltitud && ele != null && s.points.isNotEmpty()) {
+                    suma = Acumulador()
+                    s.points.map { it.copy(ele = ele) }.onEach { suma.add(it) }
+                } else s.points
+                suma.add(p, tramo)
+                diario?.punto(p, tramo)
+                n = n.copy(points = previos + p, stats = suma.stats())
+            }
+        }
+        var eventos = emptyList<FollowEvent>()
+        val g = seguidor
+        if (g != null) {
+            eventos = g.posicion(lat, lon, accuracy, Ajustes.actual.desvioM.toDouble(), ahora)
+            n = n.copy(avance = g.avance, quedaM = g.quedaM(), quedaSubidaM = g.quedaSubidaM(), quedaBajadaM = g.quedaBajadaM())
+        }
+        // Lo que haya cambiado la pantalla mientras tanto (pausa, waypoints…) se respeta
+        _state.update {
+            if (it === s) n
+            else n.copy(status = it.status, waypoints = it.waypoints, pausedAt = it.pausedAt, pausedTotalMs = it.pausedTotalMs,
+                activity = it.activity, follow = it.follow, reversed = it.reversed, recuperada = it.recuperada, startedAt = it.startedAt)
+        }
+        return eventos
+    }
+
+    /** Metros por segundo que no se superan en cada actividad. */
+    private fun velocidadMaxima(act: String) = when (act) {
+        "car", "moto" -> 70.0
+        "road_bike", "mtb", "ski" -> 30.0
+        "horse", "kayak" -> 18.0
+        else -> 11.0
     }
 }
-
-enum class FollowEvent { OFF_ROUTE, BACK_ON_ROUTE, NEAR_WAYPOINT, FINISHED }
