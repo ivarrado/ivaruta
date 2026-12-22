@@ -61,8 +61,11 @@ private class Sitio(val ambito: CoroutineScope, val dens: Float, val fuera: () -
 
     fun mide(h: Float) { val nueva = alto == 0f && h > 0; alto = h; if (nueva) { y = h; va(0f, 0f) } }
     private fun va(a: Float, v: Float) { mueve?.cancel(); mueve = ambito.launch { animate(y, a, v, tween(260)) { n, _ -> y = n.coerceAtLeast(0f) } } }
-    fun arrastra(d: Float) { if (cerrando) return; mueve?.cancel(); y = (y + d).coerceIn(0f, alto) }
-    fun suelta(v: Float) { if (cerrando) return; App.apunta("hoja: suelta en ${y.toInt()} de ${alto.toInt()} a ${v.toInt()}"); if (v > 450 * dens || y > minOf(alto * 0.25f, 150 * dens) && v > -300 * dens) cierra() else if (y > 0) va(0f, 0f) }
+    // La velocidad que da Compose no vale: la mide dentro de la hoja, que se está moviendo con el dedo
+    private val paso = ArrayDeque<Pair<Long, Float>>()
+    private fun velocidad(): Float { val t = compat.System.currentTimeMillis(); val l = paso.filter { t - it.first < 120 }; paso.clear(); return if (l.size < 2 || l.last().first == l.first().first) 0f else (l.last().second - l.first().second) * 1000 / (l.last().first - l.first().first) }
+    fun arrastra(d: Float) { if (cerrando) return; mueve?.cancel(); y = (y + d).coerceIn(0f, alto); paso.addLast(compat.System.currentTimeMillis() to y); if (paso.size > 40) paso.removeFirst() }
+    fun suelta() { if (cerrando) return; val v = velocidad(); App.apunta("hoja: suelta en ${y.toInt()} de ${alto.toInt()} a ${v.toInt()}"); if (v > 450 * dens || y > minOf(alto * 0.25f, 150 * dens) && v > -300 * dens) cierra() else if (y > 0) va(0f, 0f) }
     /** Pase lo que pase con la animación, en medio segundo la hoja está cerrada: en el iPhone no hay botón «atrás» para salir de ella */
     fun cierra() { if (cerrando) return; cerrando = true; App.apunta("hoja: se cierra"); mueve?.cancel()
         ambito.launch { withTimeoutOrNull(500) { animate(y, alto, 0f, tween(200)) { n, _ -> y = n } } ?: App.apunta("hoja: sin animación"); fuera(); App.apunta("hoja: cerrada") } }
@@ -70,7 +73,7 @@ private class Sitio(val ambito: CoroutineScope, val dens: Float, val fuera: () -
     // Lo de dentro se desliza primero; al llegar arriba, el dedo sigue bajando la hoja
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset { if (available.y >= 0 || y <= 0f) return Offset.Zero; val a = y; arrastra(available.y); return Offset(0f, y - a) }
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset { if (available.y <= 0 || source != NestedScrollSource.UserInput) return Offset.Zero; val a = y; arrastra(available.y); return Offset(0f, y - a) }
-    override suspend fun onPreFling(available: Velocity): Velocity { if (y <= 0f) return Velocity.Zero; suelta(available.y); return available }
+    override suspend fun onPreFling(available: Velocity): Velocity { if (y <= 0f) return Velocity.Zero; suelta(); return available }
 }
 
 /**
@@ -90,7 +93,7 @@ fun ModalBottomSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier
             Surface(
                 modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 36.dp).widthIn(max = BottomSheetDefaults.SheetMaxWidth).fillMaxWidth()
                     .onSizeChanged { s.mide(it.height.toFloat()) }.offset { IntOffset(0, s.y.coerceAtMost(20_000f).toInt()) }.nestedScroll(s)
-                    .draggable(rememberDraggableState { s.arrastra(it) }, Orientation.Vertical, onDragStopped = { s.suelta(it) }),
+                    .draggable(rememberDraggableState { s.arrastra(it) }, Orientation.Vertical, onDragStopped = { s.suelta() }),
                 shape = BottomSheetDefaults.ExpandedShape, color = BottomSheetDefaults.ContainerColor,
             ) {
                 Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
