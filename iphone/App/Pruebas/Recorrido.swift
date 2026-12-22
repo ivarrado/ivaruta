@@ -88,7 +88,7 @@ final class Recorrido: XCTestCase {
         punto(0.7, 0.6).press(forDuration: 0.05, thenDragTo: punto(0.3, 0.4)); espera(5); foto("07-mapa-movido")
         toca("Elegir mapa"); espera(2); foto("07-capas")
         // Lo que se toca es la muestra, que está encima del nombre
-        func capa(_ n: String, _ f: String) { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5); punto(0.5, 0.03).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.6)); espera(8); foto(f) }
+        func capa(_ n: String, _ f: String) { hay(n).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -45)).tap(); espera(1.5); foto(f + "-hoja"); if n.hasPrefix("Apple") { punto(0.5, 0.04).tap() } else { punto(0.5, 0.098).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.95)) }; espera(8); foto(f) }
         capa("Apple Maps", "07-apple"); toca("Elegir mapa"); espera(2); capa("Apple Satélite", "07-apple-satelite")
         toca("Elegir mapa"); espera(2); capa("Topográfico IGN", "07-topo"); toca("Elegir mapa"); espera(2); capa("Foto aérea", "07-foto")
     }

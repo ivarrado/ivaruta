@@ -58,4 +58,4 @@ fun LazyRow(
 
 /** Una hoja tan alta que llega arriba del todo: mientras está abierta, la hora y la batería se ven sobre ella */
 @Composable
-fun BarraHoja(oscuro: Boolean) = DisposableEffect(Unit) { val antes = App.clara; App.barraClara(!oscuro); onDispose { App.barraClara(antes) } }
+fun BarraHoja(clara: Boolean) { val antes = androidx.compose.runtime.remember { App.clara }; DisposableEffect(clara) { App.barraClara(clara || antes); onDispose { App.barraClara(antes) } } }
