@@ -33,6 +33,7 @@ class Location(val provider: String?) {
     fun hasVerticalAccuracy() = conAltura
     fun hasSpeed() = conVelocidad
     fun hasBearing() = conRumbo
+    internal fun copia(t: Long) = Location(provider).also { it.latitude = latitude; it.longitude = longitude; it.altitude = altitude; it.accuracy = accuracy; it.time = t; it.verticalAccuracyMeters = verticalAccuracyMeters; it.conAltura = conAltura }
 }
 
 interface LocationListener {
@@ -85,7 +86,12 @@ class LocationManager internal constructor() {
     fun requestLocationUpdates(p: String, cada: Long, metros: Float, o: LocationListener, l: Looper) {
         if (!conPermiso) throw SecurityException("sin permiso")
         if (p != GPS_PROVIDER) throw IllegalArgumentException("No hay $p")
-        oyentes.removeAll { it.o === o }; oyentes += Oyente(cada, metros, o); miraSiEsta(); arranca()
+        val yaIba = oyentes.isNotEmpty(); oyentes.removeAll { it.o === o }; val nuevo = Oyente(cada, metros, o); oyentes += nuevo; miraSiEsta()
+        // A quien llega con el GPS ya en marcha, iOS no le repite dónde está hasta que se mueve: se le da la última posición si es de ahora mismo, y si no, se pide otra
+        val u = ultima
+        if (yaIba && u != null && System.currentTimeMillis() - u.time < 5_000) compat.luego(0) { if (nuevo in oyentes && nuevo.donde == null) { nuevo.ultimo = u.time; nuevo.donde = u; o.onLocationChanged(u) } }
+        else if (yaIba) lm.stopUpdatingLocation()
+        arranca()
     }
     fun removeUpdates(o: LocationListener) { oyentes.removeAll { it.o === o }; if (oyentes.isEmpty()) lm.stopUpdatingLocation() else arranca() }
 
@@ -96,7 +102,13 @@ class LocationManager internal constructor() {
         val cada = oyentes.minOf { it.cada }
         lm.desiredAccuracy = if (cada >= 10_000) kCLLocationAccuracyNearestTenMeters else kCLLocationAccuracyBest
         lm.startUpdatingLocation()
+        if (simulador && !late) { late = true; late() }
     }
+    /** Un iPhone de verdad dice dónde está cada segundo, aunque esté quieto. El simulado, solo al moverse: aquí se repite. */
+    private val simulador = platform.Foundation.NSProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != null; private var late = false; private var visto = 0L
+    private fun late() { compat.luego(1000) {
+        if (oyentes.isEmpty()) late = false else { val u = ultima ?: lm.location?.let(::pasa); if (u != null && System.currentTimeMillis() - visto > 1500) reparte(u.copia(System.currentTimeMillis())); late() }
+    } }
 
     private fun pasa(c: CLLocation) = Location(GPS_PROVIDER).apply {
         c.coordinate.useContents { this@apply.latitude = latitude; this@apply.longitude = longitude }
@@ -108,6 +120,9 @@ class LocationManager internal constructor() {
     private fun llega(c: CLLocation) {
         if (c.horizontalAccuracy < 0) return
         val l = pasa(c); if (System.currentTimeMillis() - l.time > 15_000) { if (ultima == null) ultima = l; return } // una posición vieja que iOS tenía guardada
+        visto = System.currentTimeMillis(); reparte(l)
+    }
+    private fun reparte(l: Location) {
         ultima = l
         // iOS avisa cada segundo: a cada oyente se le pasa solo cuando toca, como hace Android
         for (o in oyentes.toList()) {

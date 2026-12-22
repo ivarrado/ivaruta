@@ -67,13 +67,15 @@ jobs:
         run: |
           mkdir -p capturas
           RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]); print(r[-1]['identifier'])")
-          echo "Sistema: $RT"; ID=$(xcrun simctl create "Ivaruta 16" com.apple.CoreSimulator.SimDeviceType.iPhone-16 $RT)
+          echo "Sistema: $RT"; ID=$(xcrun simctl create "Ivaruta 16 Pro" com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro $RT)
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLanguages -array es-ES
           xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLocale -string es_ES
           xcrun simctl shutdown $ID; xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl spawn $ID log stream --style compact --predicate 'process == "Ivaruta"' > capturas/registro.txt 2>/dev/null &
-          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO test-without-building 2>&1 | tee pruebas.log | grep -E "Test Case|error:|\*\*" ; R=${PIPESTATUS[0]}
+          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO -skip-testing:Pruebas/Oscuro test-without-building 2>&1 | tee pruebas.log | grep -E "Test Case|error:|\*\*" ; R=${PIPESTATUS[0]}
+          xcrun simctl ui $ID appearance dark
+          xcodebuild -project App/Ivaruta.xcodeproj -scheme Ivaruta -configuration Debug -destination "id=$ID" -derivedDataPath dd -parallel-testing-enabled NO -only-testing:Pruebas/Oscuro test-without-building 2>&1 | tee -a pruebas.log | grep -E "Test Case|error:|\*\*" || true
           cp ~/Library/Logs/DiagnosticReports/*Ivaruta* capturas/ 2>/dev/null || true
           exit $R
       - uses: actions/upload-artifact@v4

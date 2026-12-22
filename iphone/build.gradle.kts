@@ -37,7 +37,11 @@ val retoques: Map<String, List<Pair<String, String>>> = mapOf(
         "\"Google Relieve\"" to "\"Apple Relieve\"",
     ),
     "ui/trail/Editor.kt" to listOf("decorFitsSystemWindows = false" to "usePlatformInsets = false"),
-    "ui/trail/TrailDetailScreen.kt" to listOf("decorFitsSystemWindows = false" to "usePlatformInsets = false"),
+    "ui/trail/TrailDetailScreen.kt" to listOf(
+        "decorFitsSystemWindows = false" to "usePlatformInsets = false",
+        // Al bajar, la cabecera pasa de la foto a un fondo claro y la hora y la batería tienen que verse oscuras
+        "lista.firstVisibleItemScrollOffset > 500 } }" to "lista.firstVisibleItemScrollOffset > 500 } }; BarraClara(pasada && !com.iparsan.maprog.ui.theme.esOscuro())",
+    ),
     "ui/components/Capas.kt" to listOf("Con los mapas de Google no" to "Con los mapas de Apple no"),
     "ui/profile/AjustesScreen.kt" to listOf("scne.es) y Google." to "scne.es) y Apple."),
     "ui/tresd/TresDScreen.kt" to listOf(

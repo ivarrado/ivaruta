@@ -66,7 +66,8 @@ class TilesOverlay(internal val p: MapTileProviderBase, c: Context) : Overlay() 
 
 /** Una línea en el mapa. */
 class Polyline(m: MapView) : Overlay() {
-    val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG); var isGeodesic = false; var infoWindow: Any? = null
+    // El de osmdroid ya viene puesto como línea; sin esto se rellenaría el recorrido
+    val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }; var isGeodesic = false; var infoWindow: Any? = null
     private var xs = DoubleArray(0); private var ys = DoubleArray(0); private var n = 0
     private var hecha: org.jetbrains.skia.Path? = null; private var escala = 0.0; private var puntos = 0
     fun setPoints(l: List<GeoPoint>) { xs = DoubleArray(l.size) { MapView.x(l[it].longitude) }; ys = DoubleArray(l.size) { MapView.y(l[it].latitude) }; n = l.size; hecha = null }

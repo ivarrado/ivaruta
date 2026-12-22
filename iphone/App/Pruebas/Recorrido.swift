@@ -68,14 +68,76 @@ final class Recorrido: XCTestCase {
     }
 
     func test05_pantallas() {
-        for (r, n, s) in [("ajustes", "ajustes", 3.0), ("numeros", "numeros", 3), ("gr", "gr", 9), ("zonas", "zonas", 3), ("cimas/37.0559/-3.3658", "cimas-veleta", 20), ("importar", "importar", 3)] {
+        for (r, n, s) in [("ajustes", "ajustes", 3.0), ("numeros", "numeros", 3), ("gr", "gr", 9), ("zonas", "zonas", 8), ("cimas/37.0559/-3.3658", "cimas-veleta", 20), ("importar", "importar", 3)] {
             abre(r); permite(); espera(s); foto("05-\(n)"); app.terminate()
         }
     }
 
-    func test06_oscuro() {
-        abre("explore", oscuro: true); permite(); espera(9); foto("06-explora-oscuro")
-        toca("Perfil"); espera(4); foto("06-perfil-oscuro")
-        XCUIDevice.shared.appearance = .light
+    /// Pone el iPhone simulado a andar por Sierra Nevada, un paso por segundo
+    private func anda(_ pasos: Int, desde n: Int = 0) {
+        for i in n..<(n + pasos) {
+            let l = CLLocation(coordinate: CLLocationCoordinate2D(latitude: 37.0950 + Double(i) * 0.00004, longitude: -3.3980 + Double(i % 40) * 0.00001), altitude: 2500 + Double(i), horizontalAccuracy: 5, verticalAccuracy: 4, course: 20, speed: 4.4, timestamp: Date())
+            XCUIDevice.shared.location = XCUILocation(location: l); espera(1)
+        }
+    }
+    private func punto(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
+    func test07_mapa() {
+        abre("explore"); toca("Mapa"); espera(9); foto("07-mapa")
+        punto(0.5, 0.55).doubleTap(); espera(1); punto(0.5, 0.55).doubleTap(); espera(6); foto("07-mapa-cerca")
+        punto(0.7, 0.6).press(forDuration: 0.05, thenDragTo: punto(0.3, 0.4)); espera(5); foto("07-mapa-movido")
+        toca("Elegir mapa"); espera(2); foto("07-capas")
+        if hay("Apple Maps").exists { hay("Apple Maps").tap(); espera(2); punto(0.5, 0.08).tap(); espera(8); foto("07-apple") }
+        toca("Elegir mapa"); espera(2); hay("Topográfico IGN").tap(); espera(1); punto(0.5, 0.08).tap(); espera(7); foto("07-topo")
+        toca("Elegir mapa"); espera(2); hay("Foto aérea").tap()
+    }
+
+    func test08_ficha_mapa() {
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); app.swipeUp(); espera(2)
+        toca("Abrir mapa"); espera(9); foto("08-ficha-mapa"); toca("Cerrar el mapa"); espera(2)
+        app.swipeUp(); espera(1.5)
+        toca("Verla en 3D"); espera(30); foto("08-tresd"); punto(0.3, 0.5).press(forDuration: 0.05, thenDragTo: punto(0.7, 0.5)); espera(3); foto("08-tresd-girado"); toca("Cerrar"); espera(3)
+        toca("Tiempo por horas"); espera(5); foto("08-horas"); app.terminate()
+    }
+
+    func test09_compartir() {
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); app.swipeUp(); espera(1); app.swipeUp(); espera(1.5)
+        toca("Imagen para compartir"); espera(8); foto("09-imagen"); app.terminate()
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); app.swipeUp(); espera(1); app.swipeUp(); espera(1.5)
+        toca("Hoja para imprimir"); espera(14); foto("09-hoja"); app.terminate()
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); toca("Guardar"); espera(3); foto("09-guardada"); toca("Compartir"); espera(4); foto("09-compartir"); app.terminate()
+    }
+
+    func test10_planificar() {
+        abre("planificar/37.0950/-3.3980"); espera(12); foto("10-destino"); app.terminate()
+        abre("plan"); espera(7); for _ in 0..<5 { hay("Acercar").tap(); espera(0.6) }; espera(3)
+        punto(0.4, 0.4).tap(); espera(3); punto(0.5, 0.5).tap(); espera(7); punto(0.6, 0.42).tap(); espera(9); foto("10-plan")
+        punto(0.35, 0.55).press(forDuration: 1.2); espera(3); foto("10-pulsacion"); app.terminate()
+    }
+
+    func test11_grabar() {
+        abre("record"); espera(4); if hay("Permitir ubicación").exists { hay("Permitir ubicación").tap(); permite(2) }
+        anda(4); foto("11-antes"); toca("Empezar a grabar"); espera(1); permite(); anda(45); foto("11-grabando")
+        XCUIDevice.shared.press(.home); anda(25, desde: 45); foto("11-fuera"); app.activate(); espera(4); foto("11-vuelta")
+        toca("Perfil"); espera(2); foto("11-perfil"); toca("Punto"); espera(3); foto("11-punto"); if hay("Guardar punto").exists { hay("Guardar punto").tap() }; espera(2)
+        toca("SOS"); espera(2); foto("11-sos"); punto(0.5, 0.1).tap(); espera(1.5)
+        toca("Terminar"); espera(4); foto("11-guardar"); toca("Guardar"); espera(7); foto("11-guardada")
+        app.terminate(); abre("profile"); espera(5); foto("11-mis-rutas"); app.terminate(); abre("numeros"); espera(6); foto("11-numeros"); app.terminate()
+    }
+
+    func test12_seguir() {
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); toca("Seguir ruta"); espera(8); foto("12-seguir"); app.terminate()
+    }
+
+    func test13_cimas() {
+        abre("cimas"); espera(4); if hay("Permitir ubicación").exists { hay("Permitir ubicación").tap(); permite() }; anda(2); espera(20); foto("13-cimas"); app.terminate()
+    }
+
+    func test14_otras() {
+        abre("explore"); espera(7); toca("Filtros"); espera(2); foto("14-filtros"); app.terminate()
+        abre("explore"); espera(6); punto(0.5, 0.155).tap(); espera(2); app.typeText("Mulhac"); espera(6); foto("14-buscar"); app.terminate()
+        abre("gr/GR%207"); espera(8); foto("14-gr7"); app.terminate()
+        abre("profile"); espera(4); toca("Crea tu cuenta o entra"); espera(3); foto("14-cuenta"); app.terminate()
+        abre("importar?url=https%3A%2F%2Fivaruta.app"); espera(14); foto("14-importar"); app.terminate()
     }
 }

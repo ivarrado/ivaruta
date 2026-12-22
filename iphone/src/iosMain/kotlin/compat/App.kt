@@ -41,6 +41,8 @@ object App {
         Modelos.fabrica[CimasViewModel::class] = { CimasViewModel(it) }
         android.app.Service.fabrica[RecordingService::class] = { RecordingService() }
         SingletonImageLoader.setSafe { c -> ImageLoader.Builder(c).components { add(KtorNetworkFetcherFactory(httpClient = { HttpClient(Darwin) { install(UserAgent) { agent = MaprogApp.USER_AGENT } } })) }.crossfade(true).build() }
+        // Si nace a la vez que la llegada de una tesela, Compose no se entera del cambio y el mapa se queda en blanco
+        org.osmdroid.tileprovider.modules.Teselas.llegadas
         Servicios.gps // el GPS tiene que nacer en el hilo de la pantalla
         Avisos.prepara(); MaprogApp().onCreate()
         CoroutineScope(Dispatchers.IO).launch { runCatching { org.osmdroid.tileprovider.modules.SqlTileWriter.recorta() } }
@@ -63,3 +65,7 @@ object App {
     /** iOS cambia de sitio la carpeta de la app cada vez que se actualiza: una ruta guardada antes se pasa a la de ahora. */
     fun alDia(p: String): String { for (c in listOf("/Library/Application Support", "/Library/Caches")) { val i = p.indexOf(c); if (i > 0 && "/Containers/Data/Application/" in p) return (platform.Foundation.NSHomeDirectory() + p.substring(i)) }; return p }
 }
+
+/** La hora y la batería, oscuras mientras [si]. Espera un poco para ir detrás de lo que pone MainActivity al cambiar de pantalla. */
+@androidx.compose.runtime.Composable
+fun BarraClara(si: Boolean) = androidx.compose.runtime.LaunchedEffect(si) { kotlinx.coroutines.delay(60); App.barraClara(si) }
