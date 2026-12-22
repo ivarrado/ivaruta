@@ -56,6 +56,7 @@ h2{font-size:32px;margin:56px 0 18px}
     <nav class="barra" aria-label="Principal">
       <a class="logo" href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="163" height="40"></a>
       <a href="/#rutas">Buscar rutas</a>
+      <a href="/senderos/">Por provincias</a>
       <a class="boton" href="/#instalar">Descargar la app</a>
     </nav>
     <div class="cab" id="cab" hidden>
@@ -120,6 +121,8 @@ async function inicia() {
   const n = nombre(t.name, t.ref), P = g.points.map((p) => ({ lat: p.lat, lon: p.lon, ele: p.ele ?? 0 }));
 
   document.title = `${[n.matricula, n.titulo].filter(Boolean).join(", ")} | Ivaruta`;
+  document.head.append(nodo("link", { rel: "canonical", href: `https://ivaruta.app/ruta/?id=${id}` }));
+  document.querySelector('meta[name="description"]').content = `${[n.matricula, n.titulo].filter(Boolean).join(", ")}${t.province ? ` (${t.province})` : ""}: ${km(t.distance_m).join(" ")} y ${metros(t.elev_gain_m).join(" ")} de subida. Mapa, perfil y GPX gratis.`;
   $("titulo").textContent = n.titulo;
   if (n.matricula) $("matricula").textContent = n.matricula; else $("matricula").hidden = true;
   $("lugar").textContent = [n.etapa, [t.town, t.province].filter(Boolean).join(", "), t.user_id && `De ${t.username}`].filter(Boolean).join(". ");

@@ -14,6 +14,7 @@
 <meta property="og:image" content="https://ivaruta.app/img/portada.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "MobileApplication", "name": "Ivaruta", "url": "https://ivaruta.app/", "operatingSystem": "Android 8.0 o superior", "applicationCategory": "TravelApplication", "inLanguage": "es", "isAccessibleForFree": true, "description": "App gratuita y sin anuncios para encontrar, planificar, grabar y seguir rutas de senderismo por España, también sin cobertura.", "downloadUrl": "https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk", "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": "https://ivaruta.app/img/portada.png", "screenshot": ["https://ivaruta.app/img/captura-desvio.webp", "https://ivaruta.app/img/captura-ficha.webp"], "author": {"@type": "Person", "name": "ivarrado", "url": "https://github.com/ivarrado"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fuentes/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/estilo.css">
@@ -56,6 +57,9 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
 .caja input{flex:1;min-width:0;height:66px;padding:0 24px;font:500 21px Barlow,sans-serif;color:var(--tinta);border:2px solid var(--pinsapo);border-radius:18px;background:#fff}
 .caja input::placeholder{color:#62736F}
 .caja .boton{height:66px;border-radius:18px;padding:0 30px}
+.provincias{margin-top:70px}
+.provincias ul{display:flex;flex-wrap:wrap;gap:0 24px;margin:12px 0 0;padding:0;list-style:none}
+.provincias a{display:inline-block;padding:7px 0;color:var(--tinta);font-weight:500}
 .rutas{display:grid;grid-template-columns:repeat(3,1fr);gap:34px 26px;margin:0;padding:0;list-style:none}
 .rutas a{color:inherit;text-decoration:none;display:block}
 .rutas .foto{position:relative;aspect-ratio:1.5;border-radius:18px;overflow:hidden;background:var(--pinsapo-m)}
@@ -202,6 +206,7 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
     </form>
     <ul class="rutas" id="lista"></ul>
     <p class="estado" id="estado" role="status"></p>
+    <nav class="provincias" aria-labelledby="hpr"><h3 id="hpr">Senderos por provincia</h3><ul><!-- provincias --><li><a href="/senderos/alava/">Álava</a></li><li><a href="/senderos/albacete/">Albacete</a></li><li><a href="/senderos/alicante/">Alicante</a></li><li><a href="/senderos/almeria/">Almería</a></li><li><a href="/senderos/asturias/">Asturias</a></li><li><a href="/senderos/avila/">Ávila</a></li><li><a href="/senderos/badajoz/">Badajoz</a></li><li><a href="/senderos/barcelona/">Barcelona</a></li><li><a href="/senderos/bizkaia/">Bizkaia</a></li><li><a href="/senderos/burgos/">Burgos</a></li><li><a href="/senderos/caceres/">Cáceres</a></li><li><a href="/senderos/cadiz/">Cádiz</a></li><li><a href="/senderos/cantabria/">Cantabria</a></li><li><a href="/senderos/castellon/">Castellón</a></li><li><a href="/senderos/ceuta/">Ceuta</a></li><li><a href="/senderos/ciudad-real/">Ciudad Real</a></li><li><a href="/senderos/cordoba/">Córdoba</a></li><li><a href="/senderos/cuenca/">Cuenca</a></li><li><a href="/senderos/gipuzkoa/">Gipuzkoa</a></li><li><a href="/senderos/girona/">Girona</a></li><li><a href="/senderos/granada/">Granada</a></li><li><a href="/senderos/guadalajara/">Guadalajara</a></li><li><a href="/senderos/huelva/">Huelva</a></li><li><a href="/senderos/huesca/">Huesca</a></li><li><a href="/senderos/illes-balears/">Illes Balears</a></li><li><a href="/senderos/jaen/">Jaén</a></li><li><a href="/senderos/las-palmas/">Las Palmas</a></li><li><a href="/senderos/leon/">León</a></li><li><a href="/senderos/lleida/">Lleida</a></li><li><a href="/senderos/lugo/">Lugo</a></li><li><a href="/senderos/madrid/">Madrid</a></li><li><a href="/senderos/malaga/">Málaga</a></li><li><a href="/senderos/murcia/">Murcia</a></li><li><a href="/senderos/navarra/">Navarra</a></li><li><a href="/senderos/palencia/">Palencia</a></li><li><a href="/senderos/pontevedra/">Pontevedra</a></li><li><a href="/senderos/salamanca/">Salamanca</a></li><li><a href="/senderos/santa-cruz-de-tenerife/">Santa Cruz de Tenerife</a></li><li><a href="/senderos/sevilla/">Sevilla</a></li><li><a href="/senderos/soria/">Soria</a></li><li><a href="/senderos/tarragona/">Tarragona</a></li><li><a href="/senderos/teruel/">Teruel</a></li><li><a href="/senderos/toledo/">Toledo</a></li><li><a href="/senderos/valencia/">Valencia</a></li><li><a href="/senderos/valladolid/">Valladolid</a></li><li><a href="/senderos/zamora/">Zamora</a></li><li><a href="/senderos/zaragoza/">Zaragoza</a></li><!-- /provincias --></ul></nav>
   </div>
 </section>
 
