@@ -1,0 +1,10 @@
+Encuentra, planifica, graba y sigue rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.
+
+• Más de 3.400 senderos GR, PR y SL homologados
+• Mapas del IGN, que puedes descargar antes de salir
+• Grabación con la pantalla apagada
+• Planificador: tocas el mapa y la ruta sigue los caminos
+• Vista 3D, el tiempo por horas y las cimas que tienes delante
+• Importa y exporta GPX
+
+Es libre, gratuita y sin anuncios. Primera versión para iPhone: si algo falla, cuéntalo en github.com/ivarrado/ivaruta/issues

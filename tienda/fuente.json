@@ -1,0 +1,62 @@
+{
+  "name": "Ivaruta",
+  "identifier": "app.ivaruta.fuente",
+  "sourceURL": "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/fuente.json",
+  "subtitle": "La app de rutas, libre y sin anuncios",
+  "description": "Aquí salen todas las versiones de Ivaruta para iPhone.",
+  "iconURL": "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/icono.png",
+  "website": "https://ivaruta.app",
+  "tintColor": "#C21858",
+  "featuredApps": [
+    "app.ivaruta"
+  ],
+  "apps": [
+    {
+      "name": "Ivaruta",
+      "bundleIdentifier": "app.ivaruta",
+      "developerName": "ivarrado",
+      "subtitle": "Rutas de senderismo por España, también sin cobertura",
+      "localizedDescription": "Encuentra, planifica, graba y sigue rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.\n\n• Más de 3.400 senderos GR, PR y SL homologados\n• Mapas del IGN, que puedes descargar antes de salir\n• Grabación con la pantalla apagada\n• Planificador: tocas el mapa y la ruta sigue los caminos\n• Vista 3D, el tiempo por horas y las cimas que tienes delante\n• Importa y exporta GPX\n\nEs libre, gratuita y sin anuncios. Primera versión para iPhone: si algo falla, cuéntalo en github.com/ivarrado/ivaruta/issues",
+      "iconURL": "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/icono.png",
+      "tintColor": "#C21858",
+      "category": "lifestyle",
+      "screenshots": [
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/1-explora.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/2-ficha.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/3-mapa.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/4-grabar.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/5-planificar.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/6-3d.jpg",
+        "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/capturas/7-cimas.jpg"
+      ],
+      "versions": [
+        {
+          "version": "2.1.2",
+          "buildVersion": "12",
+          "date": "2026-12-23T16:16:54+00:00",
+          "localizedDescription": "Primera versión para iPhone, con lo mismo que la 2.1.2 de Android.",
+          "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.1.2-12/Ivaruta.ipa",
+          "size": 21243200,
+          "sha256": "059c8e8bd7e9cba514fb92d42fdf7f71d4d341357035e0f68d87645a8c0c103c",
+          "minOSVersion": "16.4"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "Para poner el nombre a las montañas que ves y hacer fotos de los puntos de tu ruta.",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "Para grabar tu recorrido también con la pantalla apagada. Se queda en tu móvil si no lo publicas.",
+          "NSLocationWhenInUseUsageDescription": "Para enseñarte las rutas que tienes cerca y grabar tu recorrido, también con la pantalla apagada. Se queda en tu móvil si no lo publicas.",
+          "NSMotionUsageDescription": "Para saber hacia dónde miras en «Cimas» y medir mejor lo que subes con el barómetro.",
+          "NSPhotoLibraryAddUsageDescription": "Para guardar en tus fotos la imagen de la ruta que compartes."
+        }
+      },
+      "version": "2.1.2",
+      "versionDate": "2026-12-23T16:16:54+00:00",
+      "versionDescription": "Primera versión para iPhone, con lo mismo que la 2.1.2 de Android.",
+      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.1.2-12/Ivaruta.ipa",
+      "size": 21243200
+    }
+  ],
+  "news": []
+}

@@ -88,7 +88,7 @@ jobs:
             iphone/capturas
             iphone/pruebas.log
 
-  # El archivo que se instala con SideStore. Va sin firmar: lo firma SideStore con el Apple ID de cada uno
+  # El archivo que se instala con AltStore o SideStore. Va sin firmar: lo firman ellas con la cuenta de Apple de cada uno
   ipa:
     runs-on: macos-26
     timeout-minutes: 90
