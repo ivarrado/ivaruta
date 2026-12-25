@@ -67,6 +67,7 @@ import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.recording.RecStatus
 import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
+import com.iparsan.maprog.remote.Versiones
 import com.iparsan.maprog.ui.cimas.CimasScreen
 import com.iparsan.maprog.ui.explore.ExploreScreen
 import com.iparsan.maprog.ui.importar.EnlacesRuta
@@ -118,6 +119,8 @@ class MainActivity : ComponentActivity() {
 
     /** Pantalla que hay que abrir al llegar desde fuera (un GPX, un enlace, la notificación…) */
     private val destino = mutableStateOf<String?>(null)
+    /** Se ha tocado la notificación de «hay una versión nueva» */
+    private val version = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -132,6 +135,8 @@ class MainActivity : ComponentActivity() {
             IvarutaTheme(oscuro) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     if (bienvenida && destino.value == null) Bienvenida { bienvenida = false } else MaprogRoot(destino.value, oscuro) { destino.value = null }
+                    val nueva by Versiones.nueva.collectAsStateWithLifecycle()
+                    if (version.value) nueva?.let { DialogoVersion(it) { version.value = false } }
                 }
             }
         }
@@ -145,6 +150,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        MaprogApp.instance.enSegundoPlano { Versiones.mira() }
         // Quedó una grabación en marcha pero Android paró el servicio: se vuelve a encender el GPS
         val s = Recorder.state.value
         if (s.status == RecStatus.RECORDING && !RecordingService.activo) {
@@ -156,6 +162,7 @@ class MainActivity : ComponentActivity() {
     private fun atiende(intent: Intent?) {
         when (intent?.action) {
             ACTION_GRABAR -> destino.value = Routes.RECORD
+            ACTION_VERSION -> version.value = Versiones.nueva.value != null
             // Solo en las compilaciones de depuración: abrir una pantalla directamente, para las pruebas
             "prueba.RUTA" -> if (com.iparsan.maprog.BuildConfig.DEBUG) destino.value = intent.getStringExtra("ruta")
             Intent.ACTION_SEND -> compartido(intent)
@@ -189,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_GRABAR = "app.ivaruta.GRABAR"
+        const val ACTION_VERSION = "app.ivaruta.VERSION"
         private val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
         /** Identificador de la ruta en un enlace de ivaruta.app («https://ivaruta.app/ruta/?id=…»). */

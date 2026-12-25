@@ -15,6 +15,7 @@ import com.iparsan.maprog.recording.Recorder
 import com.iparsan.maprog.recording.RecordingService
 import com.iparsan.maprog.remote.EnVivo
 import com.iparsan.maprog.remote.Social
+import com.iparsan.maprog.remote.Versiones
 import com.iparsan.maprog.ui.MainActivity
 import com.iparsan.maprog.ui.components.Connectivity
 import com.iparsan.maprog.ui.components.MapPrefs
@@ -52,6 +53,7 @@ class MaprogApp : Application(), ImageLoaderFactory {
         OfflineMaps.init(this)
         RecordingService.createChannel(this)
         EnVivo.init(this)
+        Versiones.init(this)
         // Si la app se cerró con una grabación a medias, se recupera (y también la ruta que se estaba siguiendo)
         Recorder.init(filesDir.resolve("grabacion"))
         ambito.launch {

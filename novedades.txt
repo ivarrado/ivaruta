@@ -1,0 +1,1 @@
+Ivaruta te avisa cuando hay una versión nueva, para que no tengas que ir a buscarla. Se puede quitar en Ajustes.

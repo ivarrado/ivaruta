@@ -13,6 +13,8 @@
     <!-- Solo para ver los nombres de las cimas sobre la cámara -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Para seguir mirando si hay versiones nuevas después de reiniciar el móvil -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Ningún sensor es obligatorio: sin GPS también se puede explorar -->
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -114,6 +116,12 @@
             android:name=".recording.RecordingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Mira un par de veces al día si hay una versión nueva -->
+        <service
+            android:name=".remote.RevisaVersion"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Botón «Grabar ruta» en los ajustes rápidos -->
         <service

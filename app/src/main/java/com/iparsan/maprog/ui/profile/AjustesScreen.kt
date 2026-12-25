@@ -25,7 +25,10 @@ import com.iparsan.maprog.MaprogApp
 import com.iparsan.maprog.recording.Ajustes
 import com.iparsan.maprog.recording.ModoGps
 import com.iparsan.maprog.recording.Tema
+import com.iparsan.maprog.remote.RevisaVersion
 import com.iparsan.maprog.remote.Social
+import com.iparsan.maprog.remote.Versiones
+import com.iparsan.maprog.ui.DialogoVersion
 import com.iparsan.maprog.ui.components.OfflineMaps
 import com.iparsan.maprog.ui.theme.cifra
 import com.iparsan.maprog.ui.trail.comparte
@@ -48,6 +51,9 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
     var borrarCuenta by remember { mutableStateOf(false) }
     var borrarMapas by remember { mutableStateOf(false) }
     var dentro by remember { mutableStateOf(Social.currentUserId() != null) }
+    val nueva by Versiones.nueva.collectAsStateWithLifecycle()
+    var verVersion by remember { mutableStateOf(false) }
+    var mirando by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { TopAppBar({ Text("Ajustes", style = MaterialTheme.typography.headlineSmall) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Atrás") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -111,6 +117,18 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
             }
 
             Titulo("Ivaruta")
+            if (Versiones.activo) {
+                Interruptor("Avisarme de las versiones nuevas", "Mira un par de veces al día si hay una", a.avisarVersion) { v -> Ajustes.cambia { it.copy(avisarVersion = v) }; RevisaVersion.programa(ctx) }
+                Enlace(nueva?.let { "Actualizar a la ${it.version}" } ?: "Buscar una versión nueva", if (mirando) "Buscando" else "Tienes la ${BuildConfig.VERSION_NAME}", !mirando) {
+                    if (nueva != null) verVersion = true else scope.launch {
+                        mirando = true
+                        val si = Versiones.mira(ya = true)
+                        mirando = false
+                        if (Versiones.nueva.value != null) verVersion = true
+                        else Toast.makeText(ctx, if (si) "Tienes la última versión" else "No se ha podido comprobar. ¿Hay conexión?", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             Enlace("Política de privacidad", "Qué datos se usan y para qué") { abre("https://ivaruta.app/privacidad/") }
             Enlace("Escríbenos", "yo@ivarrado.me") { abre("mailto:yo@ivarrado.me?subject=Ivaruta%20${BuildConfig.VERSION_NAME}") }
             Enlace("Código fuente", "Software libre, licencia GPL-3.0") { abre("https://github.com/ivarrado/ivaruta") }
@@ -121,6 +139,7 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
             )
         }
     }
+    if (verVersion) nueva?.let { DialogoVersion(it) { verVersion = false } }
     if (borrarMapas) AlertDialog({ borrarMapas = false }, title = { Text("¿Borrar los mapas descargados?") }, text = { Text("Las rutas siguen guardadas. Tendrás que volver a descargar los mapas para usarlos sin cobertura.") },
         confirmButton = { TextButton({ OfflineMaps.deleteAll(); borrarMapas = false }) { Text("Borrar") } }, dismissButton = { TextButton({ borrarMapas = false }) { Text("Cancelar") } })
     if (borrarCuenta) {
