@@ -31,6 +31,16 @@
       ],
       "versions": [
         {
+          "version": "2.3.0",
+          "buildVersion": "18",
+          "date": "2026-12-25T20:04:32+00:00",
+          "localizedDescription": "Ivaruta te avisa cuando hay una versión nueva, para que no tengas que ir a buscarla. Se puede quitar en Ajustes.",
+          "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.3.0-18/Ivaruta.ipa",
+          "size": 21372928,
+          "sha256": "3e873a5f9366b664e5dbb0e9ae80365856af0b6bbff424f1ee4b573dabfaf14a",
+          "minOSVersion": "16.4"
+        },
+        {
           "version": "2.2.0",
           "buildVersion": "17",
           "date": "2026-12-25T18:06:08+00:00",
@@ -51,11 +61,11 @@
           "NSPhotoLibraryAddUsageDescription": "Para guardar en tus fotos la imagen de la ruta que compartes."
         }
       },
-      "version": "2.2.0",
-      "versionDate": "2026-12-25T18:06:08+00:00",
-      "versionDescription": "Los Caminos de Santiago oficiales, etapa a etapa: 70 caminos y más de mil etapas para ir marcando. Las rutas circulares ya no van y vuelven por el mismo sitio a mitad de camino. Y la línea de la ruta se ve también en los mapas de Apple.",
-      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.2.0-17/Ivaruta.ipa",
-      "size": 21330069
+      "version": "2.3.0",
+      "versionDate": "2026-12-25T20:04:32+00:00",
+      "versionDescription": "Ivaruta te avisa cuando hay una versión nueva, para que no tengas que ir a buscarla. Se puede quitar en Ajustes.",
+      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.3.0-18/Ivaruta.ipa",
+      "size": 21372928
     }
   ],
   "news": []
