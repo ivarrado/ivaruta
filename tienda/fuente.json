@@ -16,7 +16,7 @@
       "bundleIdentifier": "app.ivaruta",
       "developerName": "ivarrado",
       "subtitle": "Rutas de senderismo por España, también sin cobertura",
-      "localizedDescription": "Encuentra, planifica, graba y sigue rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.\n\n• Más de 3.400 senderos GR, PR y SL homologados\n• Mapas del IGN, que puedes descargar antes de salir\n• Grabación con la pantalla apagada\n• Planificador: tocas el mapa y la ruta sigue los caminos\n• Vista 3D, el tiempo por horas y las cimas que tienes delante\n• Importa y exporta GPX\n\nEs libre, gratuita y sin anuncios. Primera versión para iPhone: si algo falla, cuéntalo en github.com/ivarrado/ivaruta/issues",
+      "localizedDescription": "Encuentra, planifica, graba y sigue rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.\n\n• Más de 3.400 senderos GR, PR y SL homologados y 70 Caminos de Santiago, etapa a etapa\n• Mapas del IGN, que puedes descargar antes de salir\n• Grabación con la pantalla apagada\n• Planificador: tocas el mapa y la ruta sigue los caminos\n• Vista 3D, el tiempo por horas y las cimas que tienes delante\n• Importa y exporta GPX\n\nEs libre, gratuita y sin anuncios. Primera versión para iPhone: si algo falla, cuéntalo en github.com/ivarrado/ivaruta/issues",
       "iconURL": "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/icono.png",
       "tintColor": "#C21858",
       "category": "lifestyle",
@@ -31,13 +31,13 @@
       ],
       "versions": [
         {
-          "version": "2.1.2",
-          "buildVersion": "12",
-          "date": "2026-12-23T16:16:54+00:00",
-          "localizedDescription": "Primera versión para iPhone, con lo mismo que la 2.1.2 de Android.",
-          "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.1.2-12/Ivaruta.ipa",
-          "size": 21243200,
-          "sha256": "059c8e8bd7e9cba514fb92d42fdf7f71d4d341357035e0f68d87645a8c0c103c",
+          "version": "2.2.0",
+          "buildVersion": "17",
+          "date": "2026-12-25T18:06:08+00:00",
+          "localizedDescription": "Los Caminos de Santiago oficiales, etapa a etapa: 70 caminos y más de mil etapas para ir marcando. Las rutas circulares ya no van y vuelven por el mismo sitio a mitad de camino. Y la línea de la ruta se ve también en los mapas de Apple.",
+          "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.2.0-17/Ivaruta.ipa",
+          "size": 21330069,
+          "sha256": "6df120a7efab51dcff7b2abffcdb0994688c2c9f99930aba100d189489d5cb12",
           "minOSVersion": "16.4"
         }
       ],
@@ -51,11 +51,11 @@
           "NSPhotoLibraryAddUsageDescription": "Para guardar en tus fotos la imagen de la ruta que compartes."
         }
       },
-      "version": "2.1.2",
-      "versionDate": "2026-12-23T16:16:54+00:00",
-      "versionDescription": "Primera versión para iPhone, con lo mismo que la 2.1.2 de Android.",
-      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.1.2-12/Ivaruta.ipa",
-      "size": 21243200
+      "version": "2.2.0",
+      "versionDate": "2026-12-25T18:06:08+00:00",
+      "versionDescription": "Los Caminos de Santiago oficiales, etapa a etapa: 70 caminos y más de mil etapas para ir marcando. Las rutas circulares ya no van y vuelven por el mismo sitio a mitad de camino. Y la línea de la ruta se ve también en los mapas de Apple.",
+      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.2.0-17/Ivaruta.ipa",
+      "size": 21330069
     }
   ],
   "news": []
