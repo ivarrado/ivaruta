@@ -12,7 +12,7 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 
 | | Función | Cómo |
 |---|---|---|
-| **Encontrar** | Más de 3.400 senderos GR, PR y SL homologados, con filtros por zona, distancia, desnivel, tiempo y dificultad | Datos oficiales de la FEDME (CNIG), revisados cada semana |
+| **Encontrar** | Más de 3.400 senderos GR, PR y SL homologados y 70 Caminos de Santiago etapa a etapa, con filtros por zona, distancia, desnivel, tiempo y dificultad | Datos oficiales de la FEDME (CNIG) y de la FEAACS (IGN), revisados cada semana |
 | | Rutas que pasan por un sitio, aunque empiecen lejos: se mantiene pulsado el mapa | Índice de casillas de 500 m dentro de la app |
 | | Todos los GR, etapa a etapa, con lo que llevas hecho | |
 | **Preparar** | Planificador: se toca el mapa y la ruta sigue los caminos. Ida y vuelta, cerrar vuelta, deshacer y circulares automáticas de los km que se pidan | BRouter, con Valhalla de reserva |
@@ -84,6 +84,7 @@ Cada cambio en `main` pasa las pruebas, se compila, se firma y se publica en [Re
 El código tiene licencia [GPL-3.0](LICENSE).
 
 - Senderos homologados: © FEDME, del Centro de Descargas del CNIG (CC BY 4.0). Ivaruta no usa sus logotipos ni sus marcas.
+- Caminos de Santiago: © FEAACS y asociaciones jacobeas europeas, datos de «Caminos de Santiago en Europa» del IGN (CC BY 4.0), con el trazado simplificado. Están todos los de España y, de Francia y Portugal, los que llegan hasta ella.
 - Mapas: Instituto Geográfico Nacional y PNOA (CC BY 4.0 ign.es, scne.es), colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA) y waymarkedtrails.org (CC BY-SA).
 - Cimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).
 - Relieve: Terrain Tiles, en AWS Open Data. Algunas altitudes: Copernicus DEM, a través de Open-Meteo (CC BY 4.0).

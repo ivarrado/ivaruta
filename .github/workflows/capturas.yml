@@ -19,7 +19,7 @@ jobs:
       - name: Pruebas
         run: chmod +x gradlew && ./gradlew testWebDebugUnitTest
       - name: Capturas
-        run: ./gradlew testWebDebugUnitTest --tests '*CapturasTest.caminos*' -Pcapturas
+        run: ./gradlew testWebDebugUnitTest --tests '*CapturasTest.caminos*' -Pcapturas -Proborazzi.test.record=true
       - name: Búsquedas contra el servidor
         if: always()
         run: ./gradlew testWebDebugUnitTest --tests '*BusquedaTest*' -Pred --info | grep -E "RED|FAILED|PASSED|Assertion|BUILD" || true

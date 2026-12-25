@@ -87,18 +87,51 @@ object Rutero {
         return out
     }
 
+    /** Metros que se andan dos veces entre los puntos [i] y [j]: tramos entre los mismos dos puntos, en cualquier sentido. [c] son las distancias acumuladas. */
+    private fun repetido(clave: LongArray, c: DoubleArray, i: Int, j: Int): Double {
+        val veces = HashMap<Pair<Long, Long>, Int>(); fun k(q: Int) = minOf(clave[q], clave[q + 1]) to maxOf(clave[q], clave[q + 1])
+        for (q in i until j) veces.merge(k(q), 1, Int::plus)
+        return (i until j).sumOf { q -> if (veces[k(q)]!! > 1) c[q + 1] - c[q] else 0.0 }
+    }
+    private fun claves(p: List<TrackPt>) = LongArray(p.size) { Math.round(p[it].lat * 1e5) * 100_000_000L + Math.round(p[it].lon * 1e5) }
+
+    /** Qué parte de la ruta se anda dos veces, de 0 a 1. */
+    internal fun partRepetida(p: List<TrackPt>): Double { if (p.size < 2) return 0.0; val c = TrackMath.cumulative(p).toDoubleArray(); return if (c.last() > 0) repetido(claves(p), c, 0, p.size - 1) / c.last() else 0.0 }
+
+    /**
+     * Quita las idas y vueltas de en medio. El servidor reparte puntos de paso en círculo y, si uno cae en un camino que
+     * no lleva a ninguna parte, entra hasta él y vuelve por donde ha venido. Cada vez que la ruta regresa a un punto por el
+     * que ya pasó, si más de la mitad de ese rodeo es ida y vuelta, se salta. El trozo de salida y llegada, si es el mismo,
+     * se queda: a menudo no hay otra forma de salir de casa.
+     */
+    internal fun sinRamales(p: List<TrackPt>): List<TrackPt> {
+        if (p.size < 5) return p
+        val c = TrackMath.cumulative(p).toDoubleArray(); val total = c.last(); val clave = claves(p)
+        if (total <= 0 || repetido(clave, c, 0, p.size - 1) > total * 0.6) return p // entera de ida y vuelta: ahí no hay circular que limpiar
+        val donde = HashMap<Long, MutableList<Int>>(); clave.forEachIndexed { i, k -> donde.getOrPut(k) { ArrayList() } += i }
+        val out = ArrayList<TrackPt>(p.size); var i = 0
+        while (i < p.size) {
+            out += p[i]
+            val j = donde[clave[i]]!!.asReversed().takeWhile { it > i }.firstOrNull { c[it] - c[i] <= total * 0.45 && repetido(clave, c, i, it) >= (c[it] - c[i]) * 0.5 }
+            i = (j ?: i) + 1
+        }
+        return out
+    }
+
     /**
      * Ruta circular de unos [km] kilómetros que sale de [a] y vuelve. El servidor pide un radio de búsqueda y no una
-     * longitud: se prueba, se compara con lo pedido y se ajusta. [rumbo]: hacia dónde sale, en grados.
+     * longitud: se prueba, se compara con lo pedido y se ajusta. [rumbo]: hacia dónde sale, en grados. Si hacia ahí solo
+     * hay ida y vuelta por el mismo camino, se prueba hacia otro lado.
      */
     suspend fun circular(a: TrackPt, km: Double, rumbo: Int, modo: Modo): List<TrackPt> = withContext(Dispatchers.IO) {
-        var radio = km * 1000 / 7; var mejor: List<TrackPt>? = null; var error = Double.MAX_VALUE
-        for (k in 0 until 4) {
-            val r = try { brouter(listOf(a), modo, "&engineMode=4&roundTripDistance=${radio.roundToInt()}&direction=${rumbo.mod(360)}") } catch (e: SinCamino) { if (mejor == null && k == 3) throw SinCamino("No sale una ruta circular desde ahí. Prueba con otra distancia u otro punto."); radio *= 0.8; continue }
-            val l = TrackMath.cumulative(r).last() / 1000; val e = kotlin.math.abs(l - km) / km
+        var radio = km * 1000 / 7; var mejor: List<TrackPt>? = null; var error = Double.MAX_VALUE; var hacia = rumbo
+        for (k in 0 until 5) {
+            val r = try { sinRamales(brouter(listOf(a), modo, "&engineMode=4&roundTripDistance=${radio.roundToInt()}&direction=${hacia.mod(360)}")) } catch (e: SinCamino) { if (mejor == null && k == 4) throw SinCamino("No sale una ruta circular desde ahí. Prueba con otra distancia u otro punto."); radio *= 0.8; continue }
+            val l = TrackMath.cumulative(r).last() / 1000; val largo = kotlin.math.abs(l - km) / km; val doble = partRepetida(r)
+            val e = largo + (doble - 0.2).coerceAtLeast(0.0)
             if (e < error) { error = e; mejor = r }
             if (e < 0.12) break
-            radio = (radio * (if (l > 0) km / l else 2.5).coerceIn(0.35, 2.5))
+            if (doble > 0.4) hacia += 110 else radio = (radio * (if (l > 0) km / l else 2.5).coerceIn(0.35, 2.5))
         }
         mejor ?: throw SinCamino("No sale una ruta circular desde ahí. Prueba con otra distancia u otro punto.")
     }
