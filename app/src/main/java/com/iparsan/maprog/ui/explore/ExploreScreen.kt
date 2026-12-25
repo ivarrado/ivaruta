@@ -233,7 +233,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
         }
         val sinBuscar = q.text.isEmpty() && q.paso == null && activeFilters(q) == 0
         if (sinBuscar || q.trailKinds == setOf("GR")) item { PorEtapas("GR", "Grandes recorridos, etapa a etapa", "Elige un GR y ve marcando lo que llevas hecho", onGr) }
-        if (sinBuscar || q.trailKinds == setOf("CS")) item { PorEtapas("Camino", "Caminos de Santiago, etapa a etapa", "Elige tu Camino y ve marcando lo que llevas hecho", onCaminos) }
+        if (sinBuscar || q.trailKinds == setOf("CS")) item { PorEtapas("Camino", "Caminos de Santiago", "Marca las etapas que vayas haciendo", onCaminos) }
         if (vm.personas.isNotEmpty()) {
             item { Seccion("Personas") }
             items(vm.personas.take(5), key = { "p" + it.id }) { p ->

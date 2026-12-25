@@ -90,7 +90,7 @@ object Rutero {
     /** Metros que se andan dos veces entre los puntos [i] y [j]: tramos entre los mismos dos puntos, en cualquier sentido. [c] son las distancias acumuladas. */
     private fun repetido(clave: LongArray, c: DoubleArray, i: Int, j: Int): Double {
         val veces = HashMap<Pair<Long, Long>, Int>(); fun k(q: Int) = minOf(clave[q], clave[q + 1]) to maxOf(clave[q], clave[q + 1])
-        for (q in i until j) veces.merge(k(q), 1, Int::plus)
+        for (q in i until j) k(q).let { veces[it] = (veces[it] ?: 0) + 1 }
         return (i until j).sumOf { q -> if (veces[k(q)]!! > 1) c[q + 1] - c[q] else 0.0 }
     }
     private fun claves(p: List<TrackPt>) = LongArray(p.size) { Math.round(p[it].lat * 1e5) * 100_000_000L + Math.round(p[it].lon * 1e5) }
