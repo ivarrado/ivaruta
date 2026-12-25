@@ -212,6 +212,16 @@ class CapturasTest {
         abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); espera(3000); foto("caminos-4-$sufijo"); pantalla.onAllNodes(hasText("Camino de Santiago") and hasClickAction()).onFirst().performScrollTo().performClick(); espera(7000); foto("caminos-5-$sufijo")
         toca("Mapa"); espera(9000); foto("caminos-6-$sufijo"); escena.close(); va("profile"); espera(2500); foto("caminos-7-$sufijo")
     }
+    private fun version(sufijo: String) {
+        com.iparsan.maprog.remote.Versiones.instalada = "2.2.0"
+        com.iparsan.maprog.remote.Versiones.pide = { _, _ -> """{"version":"2.3.0","cambios":"${java.io.File("../novedades.txt").readText().trim()}"}""" }
+        app.getSharedPreferences("versiones", 0).edit().clear().commit()
+        abre(); hasta(hasText("Hay una versión nueva")); espera(6000); foto("version-$sufijo")
+        toca("Hay una versión nueva"); espera(1500); foto("version-dialogo-$sufijo")
+        escena.close(); va("ajustes"); hasta(hasText("Voz")); pantalla.onNode(hasText("Actualizar a la 2.3.0")).performScrollTo(); espera(1000); foto("version-ajustes-$sufijo")
+    }
+    @Test fun version_claro() = version("claro")
+    @Test @Config(qualifiers = "+night") fun version_oscuro() = version("oscuro")
     @Test fun caminos_claro() = caminos("claro")
     @Test @Config(qualifiers = "+night") fun caminos_oscuro() = caminos("oscuro")
     @Test fun numeros() {

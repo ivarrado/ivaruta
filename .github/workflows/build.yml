@@ -55,7 +55,10 @@ jobs:
         id: apk
         run: |
           cp app/build/outputs/apk/web/release/app-web-release.apk Ivaruta.apk
-          echo "version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" | tee -a "$GITHUB_OUTPUT" > version.txt
+          # Lo que lee la app para saber si hay una versión nueva y qué trae (remote/Versiones.kt)
+          jq -n --arg v "$(cut -d= -f2 version.txt)" --rawfile c novedades.txt '{version: $v, cambios: ($c | rtrimstr("\n"))}' | tee version.json
+          { cat novedades.txt; echo; echo "Descarga **Ivaruta.apk** desde el móvil y ábrelo. Para Android 8.0 o superior. Si ya tenías Ivaruta, se actualiza encima y conservas tus rutas."; echo; echo "Compilado automáticamente a partir de $GITHUB_SHA."; } > notas.md
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs Ivaruta.apk | grep "SHA-256 digest" | tee firma.txt
           # Con otra firma, Android no dejaría actualizar encima de la versión que ya tiene la gente
@@ -73,9 +76,8 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: Ivaruta ${{ steps.apk.outputs.version }}
-          body: |
-            Descarga **Ivaruta.apk** desde el móvil y ábrelo. Para Android 8.0 o superior. Si ya tenías Ivaruta, se actualiza encima y conservas tus rutas.
-
-            Compilado automáticamente a partir de ${{ github.sha }}.
-          files: Ivaruta.apk
+          body_path: notas.md
+          files: |
+            Ivaruta.apk
+            version.json
           make_latest: true
