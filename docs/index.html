@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ivaruta: rutas de senderismo por España, con aviso si te sales del camino</title>
-<meta name="description" content="App gratuita para Android e iPhone con más de 3.400 senderos homologados de España. Funciona sin cobertura y avisa si te sales del camino. Sin anuncios.">
+<meta name="description" content="App gratuita para Android e iPhone con más de 3.400 senderos homologados de España y los Caminos de Santiago. Funciona sin cobertura y avisa si te sales del camino. Sin anuncios.">
 <meta name="theme-color" content="#0F3D3A">
 <link rel="canonical" href="https://ivaruta.app/">
 <meta property="og:type" content="website">
@@ -198,11 +198,11 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
   <div class="ancho">
     <div class="cab">
       <h2>¿Por dónde quieres andar?</h2>
-      <p>Hay más de 3.400 senderos GR, PR y SL, con su mapa, su perfil y su GPX. Son los oficiales de la federación de montaña y se actualizan cada semana.</p>
+      <p>Hay más de 3.400 senderos GR, PR y SL y los 70 Caminos de Santiago que cruzan España o llegan a ella, con su mapa, su perfil y su GPX. Son los datos oficiales y se revisan cada semana.</p>
     </div>
     <form class="caja" id="buscador" role="search">
       <label class="oculto" for="q">Buscar un sendero</label>
-      <input id="q" type="search" placeholder="Un pueblo, una provincia o un sendero, como GR 7" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="Un pueblo, un sendero o un Camino, como GR 7" autocomplete="off" enterkeyhint="search">
       <button class="boton">Buscar</button>
     </form>
     <ul class="rutas" id="lista"></ul>
@@ -264,7 +264,7 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
       <li><img src="/img/f-plan.webp" width="539" height="674" loading="lazy" alt="Planificador con una circular de 12,6 km dibujada sobre la foto aérea"><h3>Traza tu propia ruta</h3><p>Toca el mapa y el recorrido sigue los caminos. O pide una circular de los kilómetros que quieras.</p></li>
       <li><img src="/img/f-3d.webp" width="539" height="674" loading="lazy" alt="Ruta dibujada sobre el relieve en tres dimensiones"><h3>Vuélala en 3D</h3><p>Recorre la ruta desde el aire, con la foto y el relieve de verdad, antes de pisarla.</p></li>
       <li><img src="/img/f-cimas.webp" width="539" height="674" loading="lazy" alt="Perfil de Sierra Nevada con los nombres del Mulhacén, la Alcazaba y otras cimas"><h3>Ponle nombre a las cimas</h3><p>Apunta con la cámara y sabrás qué picos ves, a qué distancia están y cuánto miden.</p></li>
-      <li><img src="/img/f-gr.webp" width="539" height="674" loading="lazy" alt="Etapas del GR 240, con cinco marcadas como hechas"><h3>Completa un GR</h3><p>Todos los grandes recorridos de España, etapa a etapa. Marca las que hagas y mira lo que te queda.</p></li>
+      <li><img src="/img/f-gr.webp" width="539" height="674" loading="lazy" alt="Etapas del GR 240, con cinco marcadas como hechas"><h3>Completa un GR o un Camino</h3><p>Los grandes recorridos y los Caminos de Santiago, etapa a etapa. Marca las que hagas y mira lo que te queda.</p></li>
       <li><img src="/img/f-papel.webp" width="539" height="674" loading="lazy" alt="Hoja de ruta para imprimir con el mapa topográfico y el perfil"><h3>Llévatela en papel</h3><p>Una hoja con el mapa, el perfil, las fuentes y las horas de paso, para la mochila o para el grupo.</p></li>
       <li><img src="/img/f-tiempo.webp" width="539" height="674" loading="lazy" alt="Tabla con la previsión a la hora de paso por cada punto de la ruta"><h3>Elige bien la hora</h3><p>Mueve la hora de salida y mira qué tiempo te encontrarás arriba y al volver.</p></li>
     </ul>
@@ -304,7 +304,7 @@ if (/access_token=|error_code=|type=recovery/.test(location.hash)) location.repl
     <div>
       <details><summary>¿Funciona de verdad sin cobertura?</summary><p>Sí. El GPS no usa internet: la grabación, el seguimiento y los avisos funcionan igual. Lo único que hay que preparar antes es el mapa, y se descarga desde la ficha de la ruta.</p></details>
       <details><summary>¿Cuánta batería gasta?</summary><p>El GPS siempre gasta. En Ajustes puedes elegir entre tres modos: uno preciso, uno equilibrado para caminar y otro de ahorro para jornadas largas. Con la pantalla apagada dura mucho más. En rutas de todo el día, lleva una batería externa.</p></details>
-      <details><summary>¿De dónde salen los senderos?</summary><p>De los senderos homologados de la FEDME que publica el Centro de Descargas del CNIG (Instituto Geográfico Nacional). Aun así, un sendero puede cortarse o cambiar: mira siempre la señalización y la información oficial antes de salir.</p></details>
+      <details><summary>¿De dónde salen los senderos?</summary><p>De los senderos homologados de la FEDME y de los Caminos de Santiago de la federación de asociaciones de amigos del Camino (FEAACS), que publica el Instituto Geográfico Nacional. Aun así, un sendero puede cortarse o cambiar: mira siempre la señalización y la información oficial antes de salir.</p></details>
       <details><summary>¿Puedo traer mis rutas de otra app?</summary><p>Sí, en archivos GPX. Compártelos con Ivaruta desde cualquier app o impórtalos desde tu perfil, de uno en uno, varios a la vez o en un ZIP.</p></details>
       <details><summary>¿Es segura si no está en Google Play?</summary><p>El archivo se compila en GitHub a partir del código público, así que cualquiera puede comprobar qué lleva. Descárgalo solo desde esta página.</p></details>
       <details><summary>¿Hay versión para iPhone?</summary><p>Sí, gratis. No está en la App Store: se instala con una tienda gratuita, la primera vez desde un ordenador, y hay que renovarla cada semana. <a href="/iphone/">Mira cómo se hace</a>. Si no quieres instalar nada, en esta web puedes ver cualquier ruta y descargar su GPX.</p></details>

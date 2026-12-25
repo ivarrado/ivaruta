@@ -14,7 +14,7 @@ export const km = (m) => (m < 999.5 ? [n0.format(m), "m"] : [n1.format(m / 1000)
 export const metros = (m) => [n0.format(m), "m"];
 export const tiempo = (s) => { const m = Math.floor((s + 30) / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`; };
 export const DIFICULTAD = ["Fácil", "Moderado", "Difícil", "Muy difícil", "Solo expertos"];
-export const ACTIVIDAD = { hiking: "Senderismo", trekking: "Trekking", running: "Carrera", trail_running: "Trail running", mtb: "Bicicleta de montaña", road_bike: "Ciclismo", walking: "Paseo", mountaineering: "Alpinismo", ski: "Esquí de montaña", snowshoe: "Raquetas de nieve", kayak: "Kayak", horse: "A caballo", car: "Coche / 4x4", moto: "Moto" };
+export const ACTIVIDAD = { hiking: "Senderismo", trekking: "Trekking", running: "Carrera", trail_running: "Trail running", mtb: "Bicicleta de montaña", road_bike: "Ciclismo", walking: "Paseo", mountaineering: "Alpinismo", ski: "Esquí de montaña", snowshoe: "Raquetas de nieve", kayak: "Kayak", horse: "A caballo", car: "Coche / 4x4", moto: "Moto", boat: "En barco" };
 
 // ---- Nombres de los senderos homologados: igual que en la app (util/Nombres.kt) ----
 const PREFIJO = /^\s*((?:GR|PR|SL)[\s-]*(?:[A-Z]{1,3}[\s-]*)?\d+(?:[.\s-]\d+)*[A-Z]?)\s*[.:]?\s*/i;
@@ -41,11 +41,12 @@ export function nombre(texto, ref) {
   }
   return { titulo: resto, matricula: mat, etapa };
 }
-/** Filtro de búsqueda sin acentos: «lanjaron» encuentra «Lanjarón». */
+/** Filtro de búsqueda sin acentos: «lanjaron» encuentra «Lanjarón». «Camino» y «Santiago» encuentran todos los Caminos de Santiago. */
 export function filtro(texto) {
-  const pal = texto.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 6);
+  const todas = texto.split(/[^\p{L}\p{N}]+/u).filter(Boolean), utiles = todas.filter((w) => !/^(de|del)$/i.test(w));
+  const pal = (utiles.length ? utiles : todas).slice(0, 6);
   const patron = (w) => "*" + w.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[aeiou]/g, "_") + "*";
-  return "and=(" + pal.map((w) => { const p = encodeURIComponent(patron(w)); return `or(${["name", "ref", "town", "province"].map((c) => `${c}.ilike.${p}`).join(",")})`; }).join(",") + ")";
+  return "and=(" + pal.map((w) => { const p = encodeURIComponent(patron(w)); return `or(${["name", "ref", "town", "province"].map((c) => `${c}.ilike.${p}`).concat(/^(caminos?|santiago)$/i.test(w) ? "trail_type.eq.CS" : []).join(",")})`; }).join(",") + ")";
 }
 export const nodo = (etiqueta, props = {}, ...hijos) => { const e = Object.assign(document.createElement(etiqueta), props); e.append(...hijos.filter((h) => h != null)); return e; };
 /** Dirección segura para un enlace o una imagen que viene de la base de datos. */

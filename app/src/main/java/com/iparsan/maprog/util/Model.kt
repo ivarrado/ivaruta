@@ -33,7 +33,8 @@ enum class Activity(val key: String, val label: String) {
     KAYAK("kayak", "Kayak"),
     HORSE("horse", "A caballo"),
     CAR("car", "Coche / 4x4"),
-    MOTO("moto", "Moto");
+    MOTO("moto", "Moto"),
+    BARCO("boat", "En barco");
 
     companion object {
         /** En las que tiene sentido hablar de ritmo y en las que nadie va a 40 km/h */

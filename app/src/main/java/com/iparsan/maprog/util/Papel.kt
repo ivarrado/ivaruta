@@ -60,7 +60,7 @@ object Papel {
         val altoMapa = 575f; val k = 3f
         val mapa = MapaFijo.de(t.points, (ancho * k).toInt(), (altoMapa * k).toInt(), RectF(70f, 70f, ancho * k - 70, altoMapa * k - 70), foto = false)
         mapa.ruta(t.points, 9f)
-        val pie = "Mapa: CC BY 4.0 ign.es" + (t.official?.let { ". Trazado: FEDME, CNIG (CC BY 4.0)" } ?: "") + ". Hecho con Ivaruta, ivaruta.app"
+        val pie = "Mapa: CC BY 4.0 ign.es" + (t.official?.let { if (it.trailType == "CS") ". Trazado: FEAACS, IGN (CC BY 4.0)" else ". Trazado: FEDME, CNIG (CC BY 4.0)" } ?: "") + ". Hecho con Ivaruta, ivaruta.app"
         hoja(1) { c ->
         c.drawRect(0f, 0f, 595f, 92f, Paint().apply { color = PINSAPO })
         val titulo = l.de(l.fuerte, 21f, Color.WHITE); val lt = lineas(n.titulo, titulo, ancho - 70, 2); lt.forEachIndexed { i, s -> c.drawText(s, m, (if (lt.size == 1) 44f else 34f) + i * 24, titulo) }

@@ -76,7 +76,7 @@ object Grs {
 }
 
 @Composable
-private fun <T> pide(clave: Any?, f: suspend () -> T): Triple<T?, String?, () -> Unit> {
+internal fun <T> pide(clave: Any?, f: suspend () -> T): Triple<T?, String?, () -> Unit> {
     var v by remember { mutableStateOf<T?>(null) }; var e by remember { mutableStateOf<String?>(null) }; var n by remember { mutableIntStateOf(0) }
     LaunchedEffect(clave, n) { e = null; try { v = f() } catch (x: CancellationException) { throw x } catch (x: Exception) { e = Social.explica(x) } }
     return Triple(v, e) { n++ }

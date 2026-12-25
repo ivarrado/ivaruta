@@ -41,6 +41,7 @@ fun Activity.icono(): ImageVector = when (this) {
     Activity.HORSE -> herradura
     Activity.CAR -> Icons.Filled.DirectionsCar
     Activity.MOTO -> Icons.Filled.TwoWheeler
+    Activity.BARCO -> Icons.Filled.DirectionsBoat
 }
 
 /** Icono de cada tipo de waypoint. */
