@@ -38,7 +38,7 @@ data class Profile(
 @Serializable
 data class RemoteTrail(
     val id: String,
-    /** null en los senderos oficiales (GR/PR/SL) importados de fuentes abiertas */
+    /** null en los senderos oficiales (GR, PR, SL y Caminos de Santiago) importados de fuentes abiertas */
     @SerialName("user_id") val userId: String? = null,
     val username: String? = null,
     val name: String,
@@ -62,7 +62,7 @@ data class RemoteTrail(
     @SerialName("comments_count") val commentsCount: Int = 0,
     @SerialName("trail_rank") val trailRank: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
-    /** "user" = ruta de un usuario; "osm" = sendero homologado importado de OpenStreetMap */
+    /** "user" = ruta de un usuario; "osm" = sendero homologado importado de OpenStreetMap; "camino" = etapa de un Camino de Santiago */
     val source: String = "user",
     @SerialName("trail_type") val trailType: String? = null,
     val ref: String? = null,
@@ -164,6 +164,13 @@ data class EtapaGr(
     @SerialName("cover_url") val coverUrl: String? = null,
 )
 
+/** Una etapa de un Camino de Santiago. [codigo] es el oficial: «camino:ES03a-07a» es la etapa 7 del Camino del Norte, y «07b» una variante suya. */
+@Serializable
+data class EtapaCamino(
+    val id: String, val name: String, val ref: String? = null, @SerialName("external_id") val codigo: String = "", @SerialName("distance_m") val distanceM: Double = 0.0,
+    @SerialName("elev_gain_m") val elevGainM: Double = 0.0, val province: String? = null, val activity: String = "hiking",
+)
+
 @Serializable
 data class Clap(@SerialName("trail_id") val trailId: String, @SerialName("user_id") val userId: String)
 
@@ -199,7 +206,7 @@ data class SearchQuery(
     val maxElevGainM: Int? = null,
     val maxHours: Int? = null,
     val onlyCircular: Boolean = false,
-    /** Tipos elegidos: "GR", "PR", "SL" y/o "USUARIO" (vacío = todos). Se pueden elegir varios a la vez. */
+    /** Tipos elegidos: "GR", "PR", "SL", "CS" (Camino de Santiago) y/o "USUARIO" (vacío = todos). Se pueden elegir varios a la vez. */
     val trailKinds: Set<String> = emptySet(),
     /** Comunidades y provincias elegidas (vacío = toda España). Se pueden elegir varias. */
     val communities: Set<String> = emptySet(),
@@ -246,6 +253,9 @@ object Spain {
         "La Rioja" to listOf("La Rioja"),
         "Ceuta" to listOf("Ceuta"),
         "Melilla" to listOf("Melilla"),
+        // Solo tienen etapas de los Caminos de Santiago que llegan a España
+        "Francia" to listOf("Francia"),
+        "Portugal" to listOf("Portugal"),
     )
 }
 
@@ -395,7 +405,11 @@ object Social {
                 // Cada palabra tiene que estar en el nombre, la matrícula (GR 7, PR-A 23…), el pueblo o la provincia
                 com.iparsan.maprog.util.Nombres.palabras(q.text).forEach { w ->
                     val t = com.iparsan.maprog.util.Nombres.patron(w)
-                    or { ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t) }
+                    or {
+                        ilike("name", t); ilike("ref", t); ilike("town", t); ilike("province", t)
+                        // «camino de santiago», «camino portugués»: muchos no llevan esas palabras en el nombre (Vía de la Plata, Caminho Português…)
+                        if (com.iparsan.maprog.util.Nombres.normaliza(w) in setOf("camino", "caminos", "santiago")) eq("trail_type", "CS")
+                    }
                 }
                 if (q.activities.isNotEmpty()) isIn("activity", q.activities.toList())
                 q.minDistanceKm?.let { gte("distance_m", it * 1000.0) }
@@ -404,7 +418,7 @@ object Social {
                 q.maxElevGainM?.let { lte("elev_gain_m", it.toDouble()) }
                 q.maxHours?.let { lte("total_time_s", it * 3600L) }
                 if (q.onlyCircular) eq("circular", true)
-                // trail_kind (campo calculado de trail_feed): GR, PR, SL o USUARIO
+                // trail_kind (campo calculado de trail_feed): GR, PR, SL, CS o USUARIO
                 if (q.trailKinds.isNotEmpty()) isIn("trail_kind", q.trailKinds.toList())
                 // Zona: provincias elegidas + todas las provincias de las comunidades en las que no se ha elegido ninguna
                 if (q.provinces.isNotEmpty()) {
@@ -550,6 +564,16 @@ object Social {
         val out = ArrayList<EtapaGr>(); val col = io.github.jan.supabase.postgrest.query.Columns.list("id", "name", "ref", "distance_m", "elev_gain_m", "difficulty", "province", "total_time_s", "start_lat", "start_lon", "cover_url")
         while (out.size < 6000) {
             val l = c().from("trail_feed").select(col) { filter { eq("trail_type", "GR") }; order("name", Order.ASCENDING); order("id", Order.ASCENDING); range(out.size.toLong(), out.size + 999L) }.decodeList<EtapaGr>()
+            out += l; if (l.size < 1000) break
+        }
+        return out
+    }
+
+    /** Todas las etapas de los Caminos de Santiago. */
+    suspend fun etapasCamino(): List<EtapaCamino> {
+        val out = ArrayList<EtapaCamino>(); val col = io.github.jan.supabase.postgrest.query.Columns.list("id", "name", "ref", "external_id", "distance_m", "elev_gain_m", "province", "activity")
+        while (out.size < 6000) {
+            val l = c().from("trails").select(col) { filter { eq("source", "camino") }; order("external_id", Order.ASCENDING); range(out.size.toLong(), out.size + 999L) }.decodeList<EtapaCamino>()
             out += l; if (l.size < 1000) break
         }
         return out

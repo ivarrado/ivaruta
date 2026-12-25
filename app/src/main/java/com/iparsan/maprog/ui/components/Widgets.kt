@@ -80,13 +80,13 @@ val Tablilla = GenericShape { size, _ ->
     moveTo(0f, 0f); lineTo(size.width - p, 0f); lineTo(size.width, size.height / 2); lineTo(size.width - p, size.height); lineTo(0f, size.height); close()
 }
 
-/** Matrícula de un sendero homologado (GR 7, PR-A 84…) en su tablilla, del color de sus marcas. */
+/** Matrícula de un sendero homologado (GR 7, PR-A 84…) en su tablilla, del color de sus marcas. Lo que no es GR, PR ni SL es un Camino de Santiago. */
 @Composable
 fun Matricula(ref: String, modifier: Modifier = Modifier) {
-    val tipo = TipoRuta.de(ref)
+    val tipo = TipoRuta.de(ref) ?: TipoRuta.CS
     Text(
-        ref, modifier.clip(Tablilla).background(tipo?.color ?: Pinsapo).padding(start = 8.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
-        color = tipo?.encima ?: Color.White, fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1,
+        ref, modifier.clip(Tablilla).background(tipo.color).padding(start = 8.dp, end = 16.dp, top = 3.dp, bottom = 3.dp),
+        color = tipo.encima, fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -179,7 +179,7 @@ data class FichaRuta(
     /** Metros desde donde estás hasta la salida */
     val aMetros: Double? = null,
     val circular: Boolean = false,
-    /** Oficial (GR, PR o SL) o de la comunidad. Las del propio móvil no lo llevan */
+    /** Oficial (GR, PR, SL o Camino) o de la comunidad. Las del propio móvil no lo llevan */
     val tipo: TipoRuta? = null,
 )
 
@@ -193,7 +193,7 @@ fun TarjetaRuta(f: FichaRuta, modifier: Modifier = Modifier, compacta: Boolean =
             Column {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.9f).background(PinsapoMedio)) {
                     AsyncImage(f.foto, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    n.matricula?.let { Matricula(it, Modifier.align(Alignment.TopStart).padding(top = 14.dp)) }
+                    n.matricula?.let { Matricula(it, Modifier.align(Alignment.TopStart).padding(top = 14.dp, end = 16.dp)) }
                     f.aMetros?.let {
                         Text("A ${Fmt.km(it)}", Modifier.align(Alignment.BottomEnd).padding(10.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.62f)).padding(horizontal = 8.dp, vertical = 3.dp),
                             color = Color.White, style = MaterialTheme.typography.labelMedium)

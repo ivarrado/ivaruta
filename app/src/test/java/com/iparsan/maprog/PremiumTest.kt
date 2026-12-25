@@ -166,6 +166,29 @@ class PremiumTest {
         fun r(origen: String, tipo: String?, ref: String?, nombre: String = "Ruta") = com.iparsan.maprog.ui.components.TipoRuta.de(com.iparsan.maprog.remote.RemoteTrail("1", name = nombre, source = origen, trailType = tipo, ref = ref)).name
         assertEquals("GR", r("fedme", "GR", "GR 7")); assertEquals("PR", r("fedme", null, "PR-A 84")); assertEquals("SL", r("fedme", null, null, "SL-A 12 Los Cahorros"))
         assertEquals("COMUNIDAD", r("user", null, null, "GR 7 a mi manera"))
+        // El nombre de un Camino no se confunde con una matrícula aunque empiece igual
+        assertEquals("CS", r("camino", "CS", "Camino Primitivo")); assertEquals("CS", r("camino", "CS", "Grande Ruta")); assertEquals("CS", r("camino", "CS", null, "Etapa 1. Pravia-Salas"))
+        assertNull(com.iparsan.maprog.util.Nombres.tipo("Primitivo")); assertNull(com.iparsan.maprog.util.Nombres.tipo("Slavia")); assertEquals("PR", com.iparsan.maprog.util.Nombres.tipo("pr-a 84"))
+    }
+
+    @Test fun `los Caminos de Santiago se ordenan por etapas y las variantes no cuentan`() {
+        fun e(codigo: String, nombre: String, m: Double, ref: String, prov: String = "Navarra") = com.iparsan.maprog.remote.EtapaCamino(codigo, nombre, ref, "camino:$codigo", m, 100.0, prov)
+        val l = listOf(e("ES01c-10a", "Etapa 10. Santo Domingo de la Calzada-Belorado", 22000.0, "Camino Francés", "La Rioja"), e("ES01c-05a", "Etapa 5. Puente la Reina-Estella", 21000.0, "Camino Francés"),
+            e("ES01c-05b", "Etapa 5b. Variante Luquín", 9000.0, "Camino Francés"), e("PT01a-01a", "Etapa 1. Lisboa-Alverca", 30000.0, "Caminho Português Central", "Portugal"),
+            e("ES99a-01a", "Etapa 1. Aquí-Allí", 5000.0, "Camino Nuevo", "Soria"), e("FR29a-01a", "Genève-Le Puy en Velay", 5000.0, "Via Gebennensis", "Francia"))
+        val c = com.iparsan.maprog.ui.gr.Caminos.agrupa(l); val f = c.first { it.codigo == "ES01c" }
+        assertEquals(listOf("ES01c-05a", "ES01c-10a"), f.etapas.map { it.id }); assertEquals(43000.0, f.metros, 0.1); assertEquals(listOf("ES01c-05b"), f.variantes[5]!!.map { it.id }); assertEquals("De Puente la Reina a Belorado", f.trayecto)
+        fun titulos(hechas: Set<String>) = com.iparsan.maprog.ui.gr.Caminos.apartados(c, hechas).map { it.first }
+        assertEquals(listOf("Los más conocidos", "Otros por España", "Desde Francia"), titulos(emptySet())); assertEquals("Los que llevas empezados", titulos(setOf("ES99a-01a"))[0])
+        val pt = c.first { it.codigo == "PT01a" }
+        for ((t, a, b) in listOf(Triple("camino francés", true, false), Triple("Camino de Santiago", true, true), Triple("camino portugues", false, true), Triple("belorado", true, false), Triple("", true, true), Triple("rioja frances", true, false))) {
+            assertEquals(t, a, com.iparsan.maprog.ui.gr.Caminos.coincide(f, t)); assertEquals(t, b, com.iparsan.maprog.ui.gr.Caminos.coincide(pt, t)) }
+    }
+
+    @Test fun `nombres de las etapas de un Camino`() {
+        fun n(s: String) = com.iparsan.maprog.util.Nombres.de(s, "Camino Francés").let { listOf(it.titulo, it.matricula, it.etapa) }
+        assertEquals(listOf("Puente la Reina – Estella", "Camino Francés", "Etapa 5"), n("Etapa 5. Puente la Reina-Estella")); assertEquals(listOf("Variante Pradela", "Camino Francés", "Etapa 25b"), n("Etapa 25b. Variante Pradela"))
+        assertEquals(listOf("Bergerac – Aiguillon", "Camino Francés", null), n("Bergerac-Aiguillon")); assertEquals(listOf("camino", "santiago"), com.iparsan.maprog.util.Nombres.palabras("camino de santiago")); assertEquals(listOf("de"), com.iparsan.maprog.util.Nombres.palabras("de"))
     }
 
     @Test fun `los grupos del mapa no se pisan y no se pierde ninguna ruta`() {

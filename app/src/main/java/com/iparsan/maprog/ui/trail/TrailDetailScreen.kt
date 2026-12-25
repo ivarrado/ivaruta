@@ -172,7 +172,7 @@ fun TrailDetailScreen(
                 item { Portada(t, nombre, perfil) }
                 item { BandaDatos(t) }
                 item { AutorOSendero(t, mia, onOpenUser) }
-                item { Condiciones(t, prevision) }
+                if (t.activity != "boat") item { Condiciones(t, prevision) } // en barco no hay que llegar antes de que anochezca
                 // ---- Mapa y perfil ----
                 item {
                     Seccion("Recorrido")
@@ -415,10 +415,11 @@ private fun AutorOSendero(t: TrailFull, mia: Boolean, onOpenUser: (String) -> Un
     val of = t.official
     if (of != null) {
         val tipo = when (of.trailType) { "GR" -> "Sendero de Gran Recorrido"; "PR" -> "Sendero de Pequeño Recorrido"; "SL" -> "Sendero Local"; else -> "Sendero" }
+        val titulo = if (of.trailType == "CS") "Camino de Santiago oficial" else "$tipo homologado"
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Verified, null, tint = MaterialTheme.colorScheme.secondary)
             Column(Modifier.padding(start = 10.dp)) {
-                Text("$tipo homologado", style = MaterialTheme.typography.titleSmall)
+                Text(titulo, style = MaterialTheme.typography.titleSmall)
                 Text((of.attribution ?: "Datos: FEDME").replace(" · ", ", "), Modifier.clickable(enabled = of.sourceUrl != null) { of.sourceUrl?.let { runCatching { abrir.openUri(it) } } }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
