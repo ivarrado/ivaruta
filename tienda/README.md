@@ -4,6 +4,8 @@
 
 Es gratis y no está en la App Store. Se instala con **AltStore Classic** o **SideStore**, dos tiendas gratuitas que firman la app con tu propia cuenta de Apple. Hace falta un iPhone con iOS 16.4 o posterior y un ordenador, al menos la primera vez.
 
+Los mismos pasos, con botones para añadirla de un toque, están en **[ivaruta.app/iphone](https://ivaruta.app/iphone/)**.
+
 Dirección de la tienda de Ivaruta, que es lo que hay que añadir en cualquiera de las dos:
 
 ```
