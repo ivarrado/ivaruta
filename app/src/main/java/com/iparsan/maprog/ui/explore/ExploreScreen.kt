@@ -80,7 +80,7 @@ fun RemoteTrail.ficha(aMetros: Double? = null) = FichaRuta(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit = {}, vm: ExploreViewModel = viewModel()) {
+fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit = {}, onCaminos: () -> Unit = {}, vm: ExploreViewModel = viewModel()) {
     val ctx = LocalContext.current
     var filtros by remember { mutableStateOf(false) }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) vm.cercaDeMi() }
@@ -102,7 +102,7 @@ fun ExploreScreen(onOpenRemote: (String) -> Unit, onOpenLocal: (Long) -> Unit, o
         FiltrosRapidos(vm, onFiltros = { filtros = true }, onCerca = ::cerca)
         Box(Modifier.fillMaxWidth().height(3.dp)) { if (vm.cargando && vm.rutas.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxSize()) }
         Box(Modifier.fillMaxSize()) {
-            if (vm.modoMapa) MapaRutas(vm, onUbica = { if (Ubicacion.alguna(ctx)) ubica() else permisoMapa.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }, onOpen = onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onGr, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
+            if (vm.modoMapa) MapaRutas(vm, onUbica = { if (Ubicacion.alguna(ctx)) ubica() else permisoMapa.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }, onOpen = onOpenRemote) else ListaRutas(vm, ::cerca, onOpenRemote, onOpenUser, onGr, onCaminos, onQuitarFiltros = { vm.texto = ""; vm.busca(SearchQuery()) })
             if (!vm.modoMapa || vm.tarjetas == null) Surface(
                 onClick = { vm.modoMapa = !vm.modoMapa },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(vertical = 14.dp),
@@ -173,7 +173,7 @@ private fun FiltrosRapidos(vm: ExploreViewModel, onFiltros: () -> Unit, onCerca:
         Ficha("Menos de 10 km", null, q.maxDistanceKm == 10 && q.minDistanceKm == null) {
             vm.busca(if (q.maxDistanceKm == 10 && q.minDistanceKm == null) q.copy(maxDistanceKm = null) else q.copy(minDistanceKm = null, maxDistanceKm = 10))
         }
-        for (k in listOf("GR", "PR", "SL")) Ficha(k, null, k in q.trailKinds) { vm.busca(q.copy(trailKinds = q.trailKinds.toggle(k))) }
+        for ((k, l) in listOf("GR" to "GR", "PR" to "PR", "SL" to "SL", "CS" to "Camino de Santiago")) Ficha(l, null, k in q.trailKinds) { vm.busca(q.copy(trailKinds = q.trailKinds.toggle(k))) }
     }
 }
 
@@ -187,7 +187,7 @@ private fun Ficha(texto: String, icono: ImageVector?, activa: Boolean, onClick: 
 }
 
 @Composable
-private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (String) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit, onQuitarFiltros: () -> Unit) {
+private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (String) -> Unit, onOpenUser: (String) -> Unit, onGr: () -> Unit, onCaminos: () -> Unit, onQuitarFiltros: () -> Unit) {
     val ctx = LocalContext.current
     val q = vm.query
     val lista = rememberLazyListState()
@@ -231,15 +231,9 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
                 }
             }
         }
-        if (q.trailKinds == setOf("GR") || q.text.isEmpty() && q.paso == null && activeFilters(q) == 0) item {
-            Surface(onClick = onGr, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Matricula("GR")
-                    Column(Modifier.weight(1f).padding(start = 14.dp)) { Text("Grandes recorridos, etapa a etapa", style = MaterialTheme.typography.titleSmall); Text("Elige un GR y ve marcando lo que llevas hecho", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Icon(Icons.Filled.ChevronRight, null)
-                }
-            }
-        }
+        val sinBuscar = q.text.isEmpty() && q.paso == null && activeFilters(q) == 0
+        if (sinBuscar || q.trailKinds == setOf("GR")) item { PorEtapas("GR", "Grandes recorridos, etapa a etapa", "Elige un GR y ve marcando lo que llevas hecho", onGr) }
+        if (sinBuscar || q.trailKinds == setOf("CS")) item { PorEtapas("Camino", "Caminos de Santiago", "Marca las etapas que vayas haciendo", onCaminos) }
         if (vm.personas.isNotEmpty()) {
             item { Seccion("Personas") }
             items(vm.personas.take(5), key = { "p" + it.id }) { p ->
@@ -266,6 +260,18 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
         }
         items(vm.rutas, key = { it.id }) { r -> TarjetaRuta(r.ficha(vm.distanciaA(r))) { onOpen(r.id) } }
         if (vm.cargandoMas) item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+    }
+}
+
+/** Entrada a las listas de recorridos largos, donde se van marcando las etapas hechas. */
+@Composable
+private fun PorEtapas(tablilla: String, titulo: String, detalle: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Matricula(tablilla)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) { Text(titulo, style = MaterialTheme.typography.titleSmall); Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Icon(Icons.Filled.ChevronRight, null)
+        }
     }
 }
 
@@ -368,7 +374,7 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
         Text("Tipo de ruta", style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = kinds.isEmpty(), onClick = { kinds = emptySet() }, label = { Text("Todas") })
-            listOf("GR" to "GR, gran recorrido", "PR" to "PR, pequeño recorrido", "SL" to "SL, sendero local", "USUARIO" to "De la comunidad").forEach { (k, l) ->
+            listOf("GR" to "GR, gran recorrido", "PR" to "PR, pequeño recorrido", "SL" to "SL, sendero local", "CS" to "Camino de Santiago", "USUARIO" to "De la comunidad").forEach { (k, l) ->
                 FilterChip(selected = k in kinds, onClick = { kinds = kinds.toggle(k) }, label = { Text(l) })
             }
         }
@@ -385,9 +391,9 @@ private fun FiltersSheet(initial: SearchQuery, onApply: (SearchQuery) -> Unit) {
 
         // ---- Comunidades y provincias (varias a la vez) ----
         Spacer(Modifier.height(20.dp))
-        Text("Comunidad autónoma", style = MaterialTheme.typography.titleMedium)
+        Text("Comunidad autónoma o país", style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = communities.isEmpty(), onClick = { communities = emptySet(); provinces = emptySet() }, label = { Text("Toda España") })
+            FilterChip(selected = communities.isEmpty(), onClick = { communities = emptySet(); provinces = emptySet() }, label = { Text("Todas") })
             Spain.communities.keys.forEach { c ->
                 FilterChip(selected = c in communities, onClick = {
                     communities = communities.toggle(c)

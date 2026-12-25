@@ -195,6 +195,7 @@ object Tiempo {
             "road_bike" -> 21.0 to 2.2
             "car", "moto" -> 30.0 to 20.0
             "kayak" -> 5.0 to 1.0
+            "boat" -> 12.0 to 20.0
             "ski", "snowshoe", "mountaineering" -> 3.0 to 1.0
             "horse" -> 6.0 to 1.3
             else -> 4.0 to 1.0

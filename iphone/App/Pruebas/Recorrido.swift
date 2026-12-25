@@ -146,6 +146,16 @@ final class Recorrido: XCTestCase {
         abre("profile"); espera(9); foto("15-gpx"); app.swipeUp(); espera(2); foto("15-gpx-abajo"); app.terminate(); app.launchEnvironment["IVARUTA_GPX"] = nil
     }
 
+    func test16_caminos() {
+        abre("caminos"); ve("Los más conocidos", 30); foto("16-caminos"); toca("Camino Primitivo"); ve("Oviedo – Grado"); espera(2); foto("16-primitivo")
+        toca("Marcar como hecha"); espera(1.5); foto("16-hecha"); toca("Oviedo – Grado"); espera(9); ve("Camino de Santiago oficial"); foto("16-etapa"); app.terminate()
+    }
+
+    func test17_circular() {
+        abre("plan"); permite(); espera(7); punto(0.5, 0.45).tap(); espera(3); toca("Proponer una ruta circular"); espera(2); foto("17-pide")
+        toca("Buscar ruta"); espera(25); foto("17-circular"); app.terminate()
+    }
+
     func test14_otras() {
         abre("explore"); espera(7); toca("Filtros"); espera(2); foto("14-filtros"); app.terminate()
         abre("explore"); espera(6); punto(0.5, 0.155).tap(); espera(2); app.typeText("Mulhac"); espera(6); foto("14-buscar"); app.terminate()

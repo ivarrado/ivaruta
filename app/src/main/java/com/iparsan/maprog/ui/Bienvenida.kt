@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 private data class Hoja(val titulo: String, val texto: String)
 
 private val hojas = listOf(
-    Hoja("Encuentra tu próxima ruta", "Más de 3.400 senderos homologados de toda España, y los que comparte la gente. Busca los que tienes cerca."),
+    Hoja("Encuentra tu próxima ruta", "Más de 3.400 senderos homologados, los Caminos de Santiago etapa a etapa y las rutas que comparte la gente. Busca los que tienes cerca."),
     Hoja("No te pierdas", "Descarga el mapa y sigue la ruta sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver."),
     Hoja("Guarda lo que andas", "Para dibujar tu recorrido, Ivaruta usa tu ubicación mientras grabas, también con la pantalla apagada. Se queda en tu móvil si no la publicas."),
 )

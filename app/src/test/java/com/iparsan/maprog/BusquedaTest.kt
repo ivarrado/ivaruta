@@ -46,4 +46,10 @@ class BusquedaTest {
         val a = Social.pagina(SearchQuery(), 0, 40); val b = Social.pagina(SearchQuery(), 40, 40)
         assertTrue(a.quedan); assertEquals(80, (a.rutas + b.rutas).map { it.id }.toSet().size)
     }
+    @Test fun `los Caminos de Santiago se encuentran como los llama la gente`() = runBlocking {
+        for (t in listOf("camino de santiago", "Camino del Norte", "camino portugues", "via de la plata", "camino de santiago sarria", "caminos de santiago francia")) {
+            val r = Social.pagina(SearchQuery(text = t), 0, 40).rutas; println("RED «$t» ${r.size}: ${r.take(3).map { it.ref + " / " + it.name }}"); assertTrue(t, r.count { it.trailType == "CS" } > 2) }
+        assertTrue(busca(SearchQuery(trailKinds = setOf("CS"), provinces = setOf("Portugal"))).rutas.let { l -> l.isNotEmpty() && l.all { it.province == "Portugal" } })
+        val c = com.iparsan.maprog.ui.gr.Caminos.agrupa(Social.etapasCamino()); println("RED caminos ${c.size}, etapas ${c.sumOf { it.etapas.size }}"); assertEquals(70, c.size); assertTrue(c.none { it.metros < 10_000 })
+    }
 }

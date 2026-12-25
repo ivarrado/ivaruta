@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.iparsan.maprog.ui.components.BotonPrincipal
 import com.iparsan.maprog.MaprogApp
@@ -69,7 +70,7 @@ fun resumenAnual(rutas: List<TrailEntity>, anio: Int, zona: ZoneId = ZoneId.syst
 
 @Composable
 fun ProfileScreen(
-    onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onOpenList: (Long) -> Unit, onImportarWeb: () -> Unit, onAjustes: () -> Unit, onExplorar: () -> Unit, onGrabar: () -> Unit, onNumeros: () -> Unit = {}, onGr: () -> Unit = {},
+    onOpenLocal: (Long) -> Unit, onOpenUser: (String) -> Unit, onOpenList: (Long) -> Unit, onImportarWeb: () -> Unit, onAjustes: () -> Unit, onExplorar: () -> Unit, onGrabar: () -> Unit, onNumeros: () -> Unit = {}, onGr: () -> Unit = {}, onCaminos: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val repo = MaprogApp.instance.repo
@@ -123,8 +124,8 @@ fun ProfileScreen(
                     Spacer(Modifier.height(14.dp))
                     ResumenAnio(mias.orEmpty())
                     Row(Modifier.padding(top = 14.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for ((n, ic, f) in listOf(Triple("Tus números", Icons.Filled.Insights, onNumeros), Triple("Tus GR", Icons.Filled.Flag, onGr))) Surface(f, Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Icon(ic, null, Modifier.size(20.dp)); Text(n, Modifier.padding(start = 9.dp), style = MaterialTheme.typography.labelLarge) }
+                        for ((n, ic, f) in listOf(Triple("Tus números", Icons.Filled.Insights, onNumeros), Triple("Tus GR", Icons.Filled.Flag, onGr), Triple("Tus Caminos", Icons.Filled.Signpost, onCaminos))) Surface(f, Modifier.weight(1f), shape = RoundedCornerShape(12.dp), color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
+                            Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(ic, null, Modifier.size(20.dp)); Text(n, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
                 }

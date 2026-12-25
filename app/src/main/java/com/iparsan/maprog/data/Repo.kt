@@ -103,8 +103,9 @@ class Repo(private val ctx: Context) {
             trailRank = TrackMath.trailRank(t.description.length, wps.count { it.photo != null }, wps.size, 0, 0),
             coverUrl = t.coverUrl, coverAttribution = t.coverAttribution, coverPage = t.coverPage,
             ref = t.ref, place = t.place, saved = t.saved, planned = t.planned,
-            // Solo los senderos homologados tienen matrícula: guardados en el móvil siguen siendo oficiales, y su licencia pide citar la fuente
-            official = if (t.saved && t.remoteId != null && t.ref != null) OfficialInfo(t.ref.trim().take(2).uppercase(), t.ref, null, null, null, "FEDME", FUENTE_URL, FUENTE) else null,
+            // Solo los senderos oficiales tienen matrícula: guardados en el móvil lo siguen siendo, y su licencia pide citar la fuente
+            official = if (t.saved && t.remoteId != null && t.ref != null) com.iparsan.maprog.util.Nombres.tipo(t.ref)?.let { OfficialInfo(it, t.ref, null, null, null, "FEDME", FUENTE_URL, FUENTE) }
+                ?: OfficialInfo("CS", t.ref, null, null, null, "FEAACS", CAMINOS_URL, CAMINOS) else null,
         )
     }
 
@@ -131,6 +132,8 @@ class Repo(private val ctx: Context) {
 
     companion object {
         private const val FUENTE = "Senderos homologados © FEDME, datos del Centro de Descargas del CNIG (IGN), CC BY 4.0"
+        private const val CAMINOS = "Caminos de Santiago © FEAACS y asociaciones jacobeas europeas, datos del IGN, CC BY 4.0. Trazado simplificado"
+        private const val CAMINOS_URL = "https://nco.ign.es/CaminoSantiago/"
         private const val FUENTE_URL = "https://centrodedescargas.cnig.es/CentroDescargas/senderos-fedme"
         private const val MAX_GPX = 60L * 1024 * 1024
     }

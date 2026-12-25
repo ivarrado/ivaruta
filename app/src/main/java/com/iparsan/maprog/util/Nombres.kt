@@ -24,6 +24,9 @@ object Nombres {
         return NombreRuta(resto, mat, e?.let { sinCeros(it) })
     }
 
+    /** Qué es un sendero oficial según su matrícula: GR, PR o SL. Los Caminos de Santiago no llevan: su «matrícula» es el nombre del camino. */
+    fun tipo(matricula: String?): String? = Regex("""^\s*(GR|PR|SL)(?=[\s\d-]|$)""", RegexOption.IGNORE_CASE).find(matricula.orEmpty())?.groupValues?.get(1)?.uppercase()
+
     /** «PR-A-084» → «PR-A 84». */
     fun matricula(s: String): String {
         val c = Regex("""^\s*(GR|PR|SL)[\s-]*(?:([A-Z]{1,3})[\s-]*)?0*(\d.*)$""", RegexOption.IGNORE_CASE).find(s.trim().substringBefore(". ")) ?: return s.trim()
@@ -46,7 +49,8 @@ object Nombres {
         java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
     /** Palabras que se buscan, sin signos que rompan la consulta. */
-    fun palabras(s: String): List<String> = s.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }.take(6)
+    fun palabras(s: String): List<String> = s.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotBlank() }
+        .let { l -> l.filter { it.lowercase() !in setOf("de", "del") }.ifEmpty { l } }.take(6) // «camino de santiago», «senda del oso»
 
     /**
      * Patrón que encuentra la palabra con o sin acentos: «lanjaron» también encuentra «Lanjarón».

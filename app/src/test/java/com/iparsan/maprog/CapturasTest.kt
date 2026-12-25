@@ -206,6 +206,14 @@ class CapturasTest {
         com.iparsan.maprog.util.Papel.hojas(app, t, s) { i, dibuja -> val b = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); c.drawColor(-1); c.scale(2f, 2f); dibuja(c); java.io.FileOutputStream("build/capturas/hoja-$i.png").use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
     @Test fun recorridos() { va("gr"); hasta(hasText("GR 7"), 30_000); runBlocking { val g = com.iparsan.maprog.ui.gr.Grs.todos(app).first { it.ref == "GR 240" }; g.etapas.take(5).forEach { app.repo.hechas.pon(com.iparsan.maprog.data.HechaEntity(it.id, it.name, it.ref, 1)) } }; espera(1500); foto("gr-1"); toca("GR 240"); espera(1500); foto("gr-2") }
+    private fun caminos(sufijo: String) {
+        va("caminos"); hasta(hasText("Camino Primitivo"), 30_000); runBlocking { com.iparsan.maprog.ui.gr.Caminos.todos(app).first { it.codigo == "ES01c" }.etapas.take(6).forEach { app.repo.hechas.pon(com.iparsan.maprog.data.HechaEntity(it.id, it.name, it.ref, 1)) } }
+        espera(1500); foto("caminos-1-$sufijo"); toca("Camino Francés"); espera(1500); foto("caminos-2-$sufijo"); toca("Puente la Reina – Estella"); hasta(hasText("Seguir ruta")); espera(6000); foto("caminos-3-$sufijo"); escena.close()
+        abre(); hasta(hasText("Difícil", substring = true) and hasClickAction()); espera(3000); foto("caminos-4-$sufijo"); pantalla.onAllNodes(hasText("Camino de Santiago") and hasClickAction()).onFirst().performScrollTo().performClick(); espera(7000); foto("caminos-5-$sufijo")
+        toca("Mapa"); espera(9000); foto("caminos-6-$sufijo"); escena.close(); va("profile"); espera(2500); foto("caminos-7-$sufijo")
+    }
+    @Test fun caminos_claro() = caminos("claro")
+    @Test @Config(qualifiers = "+night") fun caminos_oscuro() = caminos("oscuro")
     @Test fun numeros() {
         graba(PITRES, "Pitres a Soportújar con el instituto", 1.0, 3); graba("9e755dc5-4d50-403e-8921-fe816d445064", "Gollizno con niebla", 1.0, 9); graba("ec50b40d-1bf1-4602-afc1-178664456ef0", "Vuelta por Padul", 1.0, 16); graba(PITRES, "Otra vez a Soportújar", 0.6, 40)
         Ajustes.cambia { it.copy(metaSemanaKm = 25) }; va("numeros"); espera(3000); foto("num-1"); baja(0.8f); baja(0.4f); foto("num-2"); val id = runBlocking { graba(PITRES, "Con parciales", 1.0, 1) }; escena.close(); va("trail/local/$id"); hasta(hasText("Seguir ruta")); espera(3000)
