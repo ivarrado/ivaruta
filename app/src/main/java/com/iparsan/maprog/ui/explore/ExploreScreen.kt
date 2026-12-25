@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.iparsan.maprog.ui.TarjetaVersion
 import com.iparsan.maprog.ui.components.BotonPrincipal
 import com.iparsan.maprog.MaprogApp
 import com.iparsan.maprog.R
@@ -197,6 +198,7 @@ private fun ListaRutas(vm: ExploreViewModel, onCerca: () -> Unit, onOpen: (Strin
     LaunchedEffect(q) { lista.scrollToItem(0) }
 
     LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 90.dp)) {
+        item { TarjetaVersion() }
         if (vm.guardadas) item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.CloudOff, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)

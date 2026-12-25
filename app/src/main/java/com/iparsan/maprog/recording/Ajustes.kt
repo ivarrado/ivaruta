@@ -36,6 +36,8 @@ data class Preferencias(
     /** Metros que se ocultan al principio y al final de las rutas que se publican */
     val ocultarM: Int = 200,
     val bienvenidaVista: Boolean = false,
+    /** Avisar cuando hay una versión nueva de la app */
+    val avisarVersion: Boolean = true,
 )
 
 object Ajustes {
@@ -67,6 +69,7 @@ object Ajustes {
             tema = enumOr(p.getString("tema", null), d.tema),
             ocultarM = p.getInt("ocultarM", d.ocultarM),
             bienvenidaVista = p.getBoolean("bienvenidaVista", d.bienvenidaVista),
+            avisarVersion = p.getBoolean("avisarVersion", d.avisarVersion),
         )
     }
 
@@ -79,6 +82,7 @@ object Ajustes {
             putBoolean("pantallaEncendida", n.pantallaEncendida)
             putString("modoGps", n.modoGps.name); putString("tema", n.tema.name)
             putInt("ocultarM", n.ocultarM); putBoolean("bienvenidaVista", n.bienvenidaVista)
+            putBoolean("avisarVersion", n.avisarVersion)
         }?.apply()
     }
 
