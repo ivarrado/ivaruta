@@ -19,8 +19,8 @@ val android = rootDir.resolve("../app"); val fuente = android.resolve("src/main/
 /** -Ppruebas: para el simulador. Deja abrir una pantalla concreta al arrancar. */
 val pruebas = project.hasProperty("pruebas")
 
-/** Lo que en el iPhone se escribe aparte: el mapa de Google, la cámara de «Cimas» y el botón de los ajustes rápidos. */
-val aparte = setOf("ui/components/GoogleMapView.kt", "ui/cimas/Camara.kt", "recording/BotonRapido.kt")
+/** Lo que en el iPhone se escribe aparte: el mapa de Google, la cámara de «Cimas», el botón de los ajustes rápidos y mirar si hay versiones nuevas. */
+val aparte = setOf("ui/components/GoogleMapView.kt", "ui/cimas/Camara.kt", "recording/BotonRapido.kt", "remote/RevisaVersion.kt")
 
 /** Lo que, en vez de salir de la biblioteca, sale de «compat» con el mismo nombre */
 val propios = listOf("androidx.lifecycle.viewmodel.compose.viewModel", "androidx.compose.foundation.lazy.LazyColumn", "androidx.compose.foundation.lazy.LazyRow", "androidx.compose.foundation.verticalScroll", "androidx.compose.foundation.horizontalScroll", "androidx.compose.material3.ModalBottomSheet")

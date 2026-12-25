@@ -20,8 +20,9 @@
 	<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 	<key>UIAppFonts</key><array><string>res/font/barlow_medium.ttf</string></array>
 
-	<!-- Grabar con la pantalla apagada y los avisos hablados -->
-	<key>UIBackgroundModes</key><array><string>location</string><string>audio</string></array>
+	<!-- Grabar con la pantalla apagada, los avisos hablados y mirar si hay una versión nueva -->
+	<key>UIBackgroundModes</key><array><string>location</string><string>audio</string><string>fetch</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>app.ivaruta.version</string></array>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Para enseñarte las rutas que tienes cerca y grabar tu recorrido, también con la pantalla apagada. Se queda en tu móvil si no lo publicas.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Para grabar tu recorrido también con la pantalla apagada. Se queda en tu móvil si no lo publicas.</string>
 	<key>NSMotionUsageDescription</key><string>Para saber hacia dónde miras en «Cimas» y medir mejor lo que subes con el barómetro.</string>

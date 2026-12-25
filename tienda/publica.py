@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Apunta una versión nueva en fuente.json, que es lo que leen AltStore y SideStore.
 
-    python3 tienda/publica.py Ivaruta.ipa "Qué cambia"
+    python3 tienda/publica.py Ivaruta.ipa ["Qué cambia"]
+
+Si no se dice qué cambia, se coge de novedades.txt, como en Android.
 
 Los datos salen del propio .ipa: si no coinciden, AltStore se niega a instalarla. Imprime la etiqueta de la publicación.
 """
@@ -10,7 +12,7 @@ import datetime, hashlib, json, pathlib, plistlib, sys, zipfile
 AQUI = pathlib.Path(__file__).parent
 RAIZ = "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda"
 
-ipa = pathlib.Path(sys.argv[1]); cambios = sys.argv[2]
+ipa = pathlib.Path(sys.argv[1]); cambios = sys.argv[2] if len(sys.argv) > 2 else (AQUI.parent / "novedades.txt").read_text().strip()
 with zipfile.ZipFile(ipa) as z:
     info = plistlib.loads(z.read("Payload/Ivaruta.app/Info.plist"))
 version, compilacion = info["CFBundleShortVersionString"], info["CFBundleVersion"]

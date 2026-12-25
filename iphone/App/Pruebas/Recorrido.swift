@@ -164,6 +164,22 @@ final class Recorrido: XCTestCase {
         toca("Buscar ruta"); espera(25); foto("17-circular"); linea("circular"); app.terminate()
     }
 
+    func test18_version() {
+        let s = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        // Con la app abierta: el aviso de Explora, lo que trae y la tienda. En el simulador no hay ninguna, así que sale la página
+        app.launchEnvironment["IVARUTA_VERSION"] = "9.9.9"; abre()
+        if hay("Siguiente").waitForExistence(timeout: 8) { toca("Siguiente"); espera(1.5); toca("Siguiente"); espera(1.5); toca("Dar permiso y empezar"); permite(2) }
+        ve("Hay una versión nueva", 30); espera(6); foto("18-aviso"); toca("Hay una versión nueva"); ve("Ivaruta 9.9.9"); espera(1); foto("18-dialogo")
+        toca("Abrir la tienda"); XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 15), "No se abre la página"); espera(4); foto("18-tienda"); app.terminate()
+        // La notificación. Al tocarla se ve qué trae
+        app.launchEnvironment["IVARUTA_AVISA"] = "1"; abre("ajustes")
+        let n = s.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Hay una versión nueva de Ivaruta")).firstMatch
+        XCTAssertTrue(n.waitForExistence(timeout: 25), "No sale la notificación"); foto("18-notificacion"); n.tap()
+        ve("Ivaruta 9.9.9"); espera(1); foto("18-tocada"); toca("Ahora no")
+        for _ in 0..<7 where !hay("Avisarme de las versiones nuevas").isHittable { app.swipeUp(); espera(0.6) }
+        ve("Actualizar a la 9.9.9"); foto("18-ajustes"); app.terminate()
+    }
+
     func test14_otras() {
         abre("explore"); espera(7); toca("Filtros"); espera(2); foto("14-filtros"); app.terminate()
         abre("explore"); espera(6); punto(0.5, 0.155).tap(); espera(2); app.typeText("Mulhac"); espera(6); foto("14-buscar"); app.terminate()

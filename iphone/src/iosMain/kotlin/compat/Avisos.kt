@@ -34,7 +34,8 @@ object Avisos {
         override fun userNotificationCenter(center: UNUserNotificationCenter, willPresentNotification: UNNotification, withCompletionHandler: (UNNotificationPresentationOptions) -> Unit) = withCompletionHandler(UNNotificationPresentationOptionBanner)
         override fun userNotificationCenter(center: UNUserNotificationCenter, didReceiveNotificationResponse: UNNotificationResponse, withCompletionHandler: () -> Unit) {
             val o = ordenes[didReceiveNotificationResponse.actionIdentifier]
-            if (o != null) Service.arranca(o) else App.abre(Intent(MainActivity.ACTION_GRABAR))
+            // Al tocarla, lo que diga ella. Va dentro de la notificación porque puede tocarse con la app cerrada
+            if (o != null) Service.arranca(o) else App.abre(Intent(didReceiveNotificationResponse.notification.request.content.userInfo[TOCA] as? String ?: MainActivity.ACTION_GRABAR))
             withCompletionHandler()
         }
     }
@@ -46,10 +47,11 @@ object Avisos {
         val cat = "aviso" + n.botones.joinToString("") { "." + it.second.action }
         n.botones.forEach { (_, i) -> ordenes[i.action!!] = i }
         centro.setNotificationCategories(CATEGORIAS.apply { put(cat, UNNotificationCategory.categoryWithIdentifier(cat, n.botones.map { (t, i) -> UNNotificationAction.actionWithIdentifier(i.action!!, t, UNNotificationActionOptionNone) }, emptyList<Any>(), UNNotificationCategoryOptionNone)) }.values.toSet())
-        val c = UNMutableNotificationContent().apply { setTitle(n.titulo); n.texto?.let { setBody(it) }; setCategoryIdentifier(cat); setSound(UNNotificationSound.defaultSound) }
+        val c = UNMutableNotificationContent().apply { setTitle(n.titulo); n.texto?.let { setBody(it) }; setCategoryIdentifier(cat); setSound(UNNotificationSound.defaultSound); n.toca?.action?.let { setUserInfo(mapOf(TOCA to it)) } }
         centro.addNotificationRequest(UNNotificationRequest.requestWithIdentifier("$id", c, null)) { }
         if (n.dura > 0) luego(n.dura) { quita(id) }
     }
+    private const val TOCA = "toca"
     private val CATEGORIAS = HashMap<String, UNNotificationCategory>()
     fun quita(id: Int) = centro.removeDeliveredNotificationsWithIdentifiers(listOf("$id"))
 }

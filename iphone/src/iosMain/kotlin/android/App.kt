@@ -41,11 +41,11 @@ class PendingIntent private constructor(internal val i: Intent) {
     }
 }
 
-class Notification internal constructor(internal val titulo: String, internal val texto: String?, internal val fija: Boolean, internal val botones: List<Pair<String, Intent>>, internal val dura: Long)
+class Notification internal constructor(internal val titulo: String, internal val texto: String?, internal val fija: Boolean, internal val botones: List<Pair<String, Intent>>, internal val dura: Long, internal val toca: Intent? = null)
 class NotificationChannel(val id: String, val nombre: String, val importancia: Int) { var description: String? = null; fun enableVibration(si: Boolean) {}; fun setSound(a: Any?, b: Any?) {} }
 class NotificationManager {
     fun createNotificationChannel(c: NotificationChannel) {}
     fun notify(id: Int, n: Notification) = compat.Avisos.pon(id, n)
     fun cancel(id: Int) = compat.Avisos.quita(id)
-    companion object { const val IMPORTANCE_LOW = 2; const val IMPORTANCE_HIGH = 4 }
+    companion object { const val IMPORTANCE_LOW = 2; const val IMPORTANCE_DEFAULT = 3; const val IMPORTANCE_HIGH = 4 }
 }

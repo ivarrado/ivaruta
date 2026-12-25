@@ -68,8 +68,9 @@ jobs:
           mkdir -p capturas
           RT=$(xcrun simctl list runtimes available -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS']; r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]); print(r[-1]['identifier'])")
           echo "Sistema: $RT"; ID=$(xcrun simctl create "Ivaruta 16 Pro" com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro $RT)
-          # Con «[mapa]» en el mensaje solo se prueban las pantallas con mapa, que es más rápido. La 07 deja puestos los de Apple para las demás
+          # Con «[mapa]» en el mensaje solo se prueban las pantallas con mapa, que es más rápido; con «[version]», el aviso de versión nueva y lo que lo rodea. La 07 deja puestos los de Apple para las demás
           QUE="-skip-testing:Pruebas/Oscuro"; if git log -1 --format=%s | grep -qF "[mapa]"; then QUE=""; for t in test01_bienvenida test07_mapa test08_ficha_mapa test10_planificar test11_grabar test12_seguir test17_circular; do QUE="$QUE -only-testing:Pruebas/Recorrido/$t"; done; fi
+          if git log -1 --format=%s | grep -qF "[version]"; then QUE=""; for t in test02_explora test05_pantallas test11_grabar test18_version; do QUE="$QUE -only-testing:Pruebas/Recorrido/$t"; done; fi
           xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b
           xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLanguages -array es-ES
           xcrun simctl spawn $ID defaults write "Apple Global Domain" AppleLocale -string es_ES
