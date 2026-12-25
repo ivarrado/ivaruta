@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ivaruta para iPhone: cómo instalarla gratis</title>
+<meta name="description" content="Cómo instalar Ivaruta en un iPhone, gratis y sin la App Store, con AltStore o SideStore. Rutas de senderismo por España, también sin cobertura.">
+<meta name="theme-color" content="#0F3D3A">
+<link rel="canonical" href="https://ivaruta.app/iphone/">
+<meta property="og:title" content="Ivaruta para iPhone">
+<meta property="og:description" content="Gratis y sin la App Store. Así se instala.">
+<meta property="og:image" content="https://ivaruta.app/img/portada.png">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/estilo.css">
+<style>
+.cab{padding:30px 0 60px}
+.cab h1{font-size:clamp(42px,6vw,72px)}
+.cab p{margin-top:16px;color:#DCEBE8;font-size:21px;max-width:34em}
+main{padding:60px 0 110px}
+main>*{max-width:760px}
+main h2{font-size:clamp(28px,3.4vw,38px);margin:64px 0 10px}
+main h2:first-of-type{margin-top:0}
+main p{margin-top:14px}
+main ul{padding-left:1.2em;margin:14px 0}
+main li+li{margin-top:10px}
+.pasos{margin:22px 0 0;padding:0;list-style:none;counter-reset:n}
+.pasos>li{counter-increment:n;display:grid;grid-template-columns:46px 1fr;padding:16px 0;margin:0;border-top:1px solid var(--linea)}
+.pasos>li::before{content:counter(n);font:600 32px/1 var(--cifra);color:var(--granada)}
+.pasos b{font-weight:600}
+.aviso{background:var(--menta);border-radius:18px;padding:18px 22px;margin:0 0 50px}
+.tienda{background:var(--gris);border-radius:22px;padding:26px;margin-top:26px}
+.tienda div{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+.tienda code{display:block;font:500 16px/1.45 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px 16px;margin-top:10px;user-select:all;-webkit-user-select:all}
+.tienda p{font-size:16px;color:var(--suave)}
+.tienda .copia{background:var(--pinsapo)}
+.tienda .copia:hover{background:var(--pinsapo-m)}
+.fotos{max-width:none;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:70px}
+.fotos img{display:block;width:100%;height:auto;border-radius:26px;border:6px solid var(--tinta);background:var(--tinta)}
+@media (max-width:820px){.fotos{grid-template-columns:1fr 1fr;gap:14px}.tienda{padding:20px}.tienda .boton{width:100%;text-align:center;justify-content:center}}
+</style>
+</head>
+<body>
+<header class="marca-fondo">
+  <div class="ancho">
+    <nav class="barra" aria-label="Principal">
+      <a class="logo" href="/"><img src="/img/logotipo-claro.svg" alt="Ivaruta" width="163" height="40"></a>
+      <a href="/#rutas">Buscar rutas</a>
+      <a class="boton" href="#tienda">Instalar</a>
+    </nav>
+    <div class="cab"><h1>Ivaruta en tu iPhone</h1><p>Es la misma app que en Android, gratis y sin anuncios. No está en la App Store: se instala con una tienda gratuita que la firma con tu cuenta de Apple. La primera vez hace falta un ordenador.</p></div>
+  </div>
+</header>
+<main class="ancho">
+  <p class="aviso" id="aviso" role="status" hidden>La descarga para iPhone todavía no está publicada. Puedes ir instalando AltStore: cuando salga, aparecerá en la tienda de Ivaruta.</p>
+
+  <h2>1. Instala AltStore</h2>
+  <p>Estos pasos son para Windows. Para Mac están en la <a href="https://faq.altstore.io">guía de AltStore</a>.</p>
+  <ol class="pasos">
+    <li><div>En el ordenador, instala <b>iTunes</b> desde Microsoft Store, ábrelo y entra con tu cuenta de Apple.</div></li>
+    <li><div>Descarga <b>AltServer</b> de <a href="https://altstore.io">altstore.io</a>, descomprime el archivo y ejecuta <b>Setup.exe</b>. Después busca AltServer y ábrelo como administrador. Su icono sale abajo a la derecha.</div></li>
+    <li><div>Conecta el iPhone por cable, desbloquéalo y pulsa <b>Confiar</b>. En iTunes, activa la sincronización por wifi.</div></li>
+    <li><div>Pulsa el icono de AltServer, luego <b>Install AltStore</b>, y elige tu iPhone. Te pedirá tu cuenta de Apple.</div></li>
+    <li><div>En el iPhone, ve a <b>Ajustes, General, VPN y gestión de dispositivos</b> y confía en tu cuenta. Activa también el <b>Modo de desarrollador</b> en <b>Ajustes, Privacidad y seguridad</b>.</div></li>
+  </ol>
+
+  <h2 id="tienda">2. Añade la tienda de Ivaruta</h2>
+  <p>Abre esta página en el iPhone y pulsa el botón. Después busca Ivaruta en AltStore e instálala.</p>
+  <div class="tienda">
+    <div>
+      <a class="boton" href="altstore-classic://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta%2Fiphone%2Ftienda%2Ffuente.json">Añadir a AltStore</a>
+      <a class="boton copia" href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta%2Fiphone%2Ftienda%2Ffuente.json">Añadir a SideStore</a>
+    </div>
+    <p>¿No se abre? Copia esta dirección y pégala en la tienda, en <b>Sources</b>, con el botón <b>+</b>.</p>
+    <code id="direccion">https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/fuente.json</code>
+    <div style="margin-top:12px"><button class="boton copia" id="copiar" type="button">Copiar dirección</button></div>
+    <p id="version" hidden></p>
+  </div>
+
+  <h2>Antes de instalarla</h2>
+  <ul>
+    <li><b>Hay que renovarla cada 7 días.</b> Es un límite de Apple para las cuentas gratuitas. AltStore lo hace por wifi si el ordenador está encendido, con AltServer abierto y en la misma red que el iPhone.</li>
+    <li><b>Si caduca, no la borres.</b> Deja de abrirse hasta que la renueves. Si la borras, pierdes las rutas que no hayas exportado.</li>
+    <li><b>Solo caben tres apps</b> instaladas así a la vez.</li>
+    <li><b>Es la primera versión para iPhone</b> y se ha probado en un iPhone simulado. Si algo falla, <a href="mailto:yo@ivarrado.me">escríbeme</a>. En la montaña, no dependas solo del móvil.</li>
+    <li>Necesitas <b>iOS 16.4</b> o posterior.</li>
+  </ul>
+
+  <h2>¿Y con SideStore?</h2>
+  <p>También sirve, y se renueva desde el propio iPhone, sin ordenador. A cambio es más difícil de preparar: necesita una VPN local y, desde que Apple retiró LocalDevVPN, hay que usar WireGuard, que no a todo el mundo le funciona. Los pasos están en la <a href="https://docs.sidestore.io">guía de SideStore</a>.</p>
+
+  <h2>Qué cambia respecto a Android</h2>
+  <ul>
+    <li>Lleva los mapas de Apple en vez de los de Google. Los del Instituto Geográfico Nacional son los mismos.</li>
+    <li>Al grabar sale el indicador azul de ubicación, en lugar de una notificación fija.</li>
+    <li>No hay botón en los ajustes rápidos. Si mantienes pulsado el icono, sale «Grabar ruta».</li>
+    <li>Los enlaces de ivaruta.app se abren en el navegador, no en la app.</li>
+  </ul>
+
+  <div class="fotos">
+    <img src="/iphone/explora.webp" width="520" height="1131" loading="lazy" alt="Pantalla Explora, con el buscador y una etapa del GR 11">
+    <img src="/iphone/ficha.webp" width="520" height="1131" loading="lazy" alt="Ficha de una ruta, con el mapa y el perfil">
+    <img src="/iphone/grabar.webp" width="520" height="1131" loading="lazy" alt="Grabando un recorrido, con la distancia, el tiempo y la altitud">
+    <img src="/iphone/cimas.webp" width="520" height="1131" loading="lazy" alt="Las cimas que se ven desde el Veleta, con su nombre">
+  </div>
+</main>
+<footer class="marca-fondo">
+  <div class="ancho">
+    <div>
+      <img src="/img/logotipo-claro.svg" alt="Ivaruta" width="130" height="32" loading="lazy">
+      <p style="margin-top:18px">Hecha por <a href="https://github.com/ivarrado">ivarrado</a>, en Granada.</p>
+      <p><a href="/privacidad/">Privacidad</a></p>
+      <p><a href="https://github.com/ivarrado/ivaruta">Código fuente</a></p>
+    </div>
+    <small><p>Mapas © Instituto Geográfico Nacional (CC BY 4.0 scne.es). Los datos son orientativos. Antes de salir, consulta la información oficial y respeta la señalización.</p></small>
+  </div>
+</footer>
+<script type="module">
+const $ = (i) => document.getElementById(i), dir = $("direccion").textContent;
+$("copiar").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(dir); $("copiar").textContent = "Copiada"; }
+  catch { getSelection().selectAllChildren($("direccion")); $("copiar").textContent = "Selecciónala y cópiala"; }
+  setTimeout(() => ($("copiar").textContent = "Copiar dirección"), 2500);
+});
+// La versión sale de la misma ficha que leen las tiendas. Si el archivo aún no está subido, se avisa
+fetch(dir).then((r) => r.json()).then(async ({ apps: [{ versions: [v] }] }) => {
+  const r = await fetch(`https://api.github.com/repos/ivarrado/ivaruta/releases/tags/${v.downloadURL.split("/").at(-2)}`);
+  if (r.status === 404) return void ($("aviso").hidden = false);
+  $("version").textContent = `Versión ${v.version}, del ${new Date(v.date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}. ${Math.round(v.size / 1048576)} MB.`; $("version").hidden = false;
+}).catch(() => {});
+</script>
+</body>
+</html>

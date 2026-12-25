@@ -2,11 +2,11 @@
 
 # Ivaruta
 
-App de Android, libre y sin anuncios, para encontrar, planificar, grabar y seguir rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.
+App para Android e iPhone, libre y sin anuncios, para encontrar, planificar, grabar y seguir rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.
 
-**[ivaruta.app](https://ivaruta.app)** | [Descargar](../../releases/latest/download/Ivaruta.apk) | [Privacidad](https://ivaruta.app/privacidad/)
+**[ivaruta.app](https://ivaruta.app)** | [Descargar para Android](../../releases/latest/download/Ivaruta.apk) | [Instalar en iPhone](https://ivaruta.app/iphone/) | [Privacidad](https://ivaruta.app/privacidad/)
 
-Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere Android 8.0 o superior.
+Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere Android 8.0 o iOS 16.4, o superior. El código de la versión para iPhone está en la rama [`iphone`](../../tree/iphone).
 
 ## Qué hace
 
@@ -38,7 +38,7 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 
 Capas de mapa: foto aérea con caminos y nombres (la de serie), topográfico del IGN, OpenTopoMap, OpenStreetMap y Google Maps. Encima se pueden poner los senderos señalizados, las rutas de BTT y de bici y las zonas de mucha pendiente.
 
-**Lo que no tiene:** app para relojes, versión para iPhone, mapa de calor de toda la comunidad ni reconocimiento de plantas.
+**Lo que no tiene:** app para relojes, mapa de calor de toda la comunidad ni reconocimiento de plantas.
 
 ## Cómo está hecha
 
