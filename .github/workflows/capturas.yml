@@ -9,7 +9,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew && ./gradlew testWebDebugUnitTest --tests '*VersionesTest*' --tests '*CapturasTest.version*' -Pcapturas
+      - run: chmod +x gradlew && ./gradlew testWebDebugUnitTest --tests '*CapturasTest.version*' -Pcapturas -Proborazzi.test.record=true
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: capturas, path: "app/build/capturas\napp/build/reports/tests" }
