@@ -23,6 +23,14 @@ final class Recorrido: XCTestCase {
         let d = XCUIScreen.main.screenshot().pngRepresentation
         try? d.write(to: URL(fileURLWithPath: carpeta).appendingPathComponent(n + ".png"))
     }
+    /// Que la ruta se ve de verdad en el mapa: cuenta los puntos del color de la línea en la parte de la pantalla que ocupa
+    private func linea(_ n: String, de y0: Double = 0.24, a y1: Double = 0.55, linea: UInt = #line) {
+        let c = XCUIScreen.main.screenshot().image.cgImage!, w = c.width / 3, h = c.height / 3; var d = [UInt8](repeating: 0, count: w * h * 4)
+        let x = CGContext(data: &d, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        x.draw(c, in: CGRect(x: 0, y: 0, width: w, height: h)); var k = 0
+        for y in Int(Double(h) * y0)..<Int(Double(h) * y1) { for i in 0..<w { let p = (y * w + i) * 4; if abs(Int(d[p]) - 194) < 34 && abs(Int(d[p + 1]) - 24) < 40 && abs(Int(d[p + 2]) - 88) < 40 { k += 1 } } }
+        print("LINEA \(n): \(k)"); XCTAssertGreaterThan(k, 120, "No se ve la línea de la ruta en \(n)", line: linea)
+    }
     private func hay(_ t: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", t, t)).firstMatch }
     @discardableResult private func ve(_ t: String, _ s: Double = 20, linea: UInt = #line) -> Bool {
         let si = hay(t).waitForExistence(timeout: s)
@@ -101,7 +109,7 @@ final class Recorrido: XCTestCase {
 
     func test08_ficha_mapa() {
         abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); punto(0.5, 0.75).press(forDuration: 0.05, thenDragTo: punto(0.5, 0.25)); espera(2.5)
-        toca("Abrir mapa"); espera(9); foto("08-ficha-mapa"); toca("Cerrar el mapa"); espera(2)
+        toca("Abrir mapa"); espera(9); foto("08-ficha-mapa"); linea("ficha", de: 0.1, a: 0.6); toca("Cerrar el mapa"); espera(2)
         app.swipeUp(); espera(1.5)
         toca("Verla en 3D"); espera(30); foto("08-tresd"); punto(0.3, 0.5).press(forDuration: 0.05, thenDragTo: punto(0.7, 0.5)); espera(3); foto("08-tresd-girado"); toca("Cerrar"); espera(3)
         toca("Tiempo por horas"); espera(5); foto("08-horas"); app.terminate()
@@ -118,7 +126,7 @@ final class Recorrido: XCTestCase {
     func test10_planificar() {
         abre("planificar/37.0950/-3.3980"); espera(12); foto("10-destino"); app.terminate()
         abre("plan"); espera(7); for _ in 0..<5 { hay("Acercar").tap(); espera(0.6) }; espera(3)
-        punto(0.4, 0.4).tap(); espera(3); punto(0.5, 0.5).tap(); espera(7); punto(0.6, 0.42).tap(); espera(9); foto("10-plan")
+        punto(0.4, 0.4).tap(); espera(3); punto(0.5, 0.5).tap(); espera(7); punto(0.6, 0.42).tap(); espera(9); foto("10-plan"); linea("planificar")
         punto(0.35, 0.55).press(forDuration: 1.2); espera(3); foto("10-pulsacion"); app.terminate()
     }
 
@@ -128,12 +136,12 @@ final class Recorrido: XCTestCase {
         XCUIDevice.shared.press(.home); anda(25, desde: 45); foto("11-fuera"); app.activate(); espera(4); foto("11-vuelta")
         toca("Perfil"); espera(2); foto("11-perfil"); toca("Punto"); espera(3); foto("11-punto"); if hay("Guardar punto").exists { hay("Guardar punto").tap() }; espera(2)
         toca("Emergencia"); espera(2); foto("11-sos"); punto(0.5, 0.1).tap(); espera(1.5)
-        toca("Terminar"); espera(4); foto("11-guardar"); app.swipeUp(); espera(1.5); foto("11-guardar-abajo"); toca("Guardar"); espera(7); foto("11-guardada")
+        toca("Terminar"); espera(4); foto("11-guardar"); app.swipeUp(); espera(1.5); foto("11-guardar-abajo"); toca("Guardar"); espera(7); foto("11-guardada"); XCTAssertEqual(app.state, .runningForeground, "La app se ha cerrado al guardar")
         app.terminate(); abre("profile"); espera(5); foto("11-mis-rutas"); app.terminate(); abre("numeros"); espera(6); foto("11-numeros"); app.terminate()
     }
 
     func test12_seguir() {
-        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); toca("Seguir ruta"); espera(8); foto("12-seguir"); app.terminate()
+        abre("explore"); espera(9); punto(0.5, 0.62).tap(); espera(8); toca("Seguir ruta"); espera(8); foto("12-seguir"); linea("seguir", de: 0.08, a: 0.55); app.terminate()
     }
 
     func test13_cimas() {
@@ -153,7 +161,7 @@ final class Recorrido: XCTestCase {
 
     func test17_circular() {
         abre("plan"); permite(); espera(7); punto(0.5, 0.45).tap(); espera(3); toca("Proponer una ruta circular"); espera(2); foto("17-pide")
-        toca("Buscar ruta"); espera(25); foto("17-circular"); app.terminate()
+        toca("Buscar ruta"); espera(25); foto("17-circular"); linea("circular"); app.terminate()
     }
 
     func test14_otras() {

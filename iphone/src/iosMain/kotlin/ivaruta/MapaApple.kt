@@ -54,6 +54,7 @@ import platform.UIKit.UITapGestureRecognizer
 import platform.UIKit.UITouch
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIView
+import platform.UIKit.accessibilityElementsHidden
 import platform.darwin.NSObject
 
 /** En el iPhone, el sitio de los mapas de Google lo ocupan los de Apple: van con el móvil, son gratis y no piden clave. */
@@ -98,7 +99,8 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
         }
     }
     fun engancha() { if (interactivo) MapZoom.attach(dentro, { pon(null, null, zoom() - 1, true) }, { vista.setCamera((vista.camera.copy() as MKMapCamera).apply { heading = 0.0 }, true) }) { f -> cuando { val (w, h) = vista.bounds.useContents { size.width to size.height }; f(w, h)?.let { pon(it.lat, it.lon, it.zoom, true) } } } }
-    fun suelta() { MapZoom.detach(dentro); vista.delegate = null; vista.removeAnnotations(vista.annotations); vista.removeOverlays(vista.overlays) }
+    fun suelta() { MapZoom.detach(dentro); vista.delegate = null; vista.removeAnnotations(vista.annotations); vista.removeOverlays(vista.overlays)
+        vista.accessibilityElementsHidden = true; vista.removeFromSuperview() } // con VoiceOver, MapKit sigue repasando los rótulos un momento después de cerrar el mapa, y al subir hasta la vista de Compose, ya borrada, cerraba la app
 
     // ---- Zoom como el de los otros mapas: a nivel 0 el mundo mide 256 puntos ----
     private fun zoom(): Double {
@@ -113,7 +115,8 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
     }
 
     // ---- Lo que se pinta ----
-    private class Trazo(val l: MKPolyline, val color: Int, val ancho: Double, val rayas: Boolean)
+    /** El aspecto de cada línea se busca por el título que se le pone: iOS devuelve la misma línea en otro envoltorio, y con «===» no se reconocía y no se pintaba. */
+    private class Trazo(val l: MKPolyline, val color: Int, val ancho: Double, val rayas: Boolean) { val clave = "linea-${numero++}"; init { l.setTitle(clave) }; private companion object { var numero = 0 } }
     private var lineas: List<MapLine> = emptyList(); private var trazos: List<Trazo> = emptyList(); private val marcas = LinkedHashMap<List<Any>, Chincheta>(); private var aqui: Chincheta? = null
     private var centrado: Pair<Double, Double>? = null; private var giro: Double? = null; private var encuadrada: List<TrackPt>? = null; private var tipo = -1; private var oscuro: Boolean? = null
 
@@ -141,7 +144,8 @@ private class MapaApple(private val interactivo: Boolean, private val inicio: Ge
     private fun poli(p: List<TrackPt>): MKPolyline = memScoped { val a = allocArray<CLLocationCoordinate2D>(p.size); p.forEachIndexed { i, q -> a[i].latitude = q.lat; a[i].longitude = q.lon }; MKPolyline.polylineWithCoordinates(a, p.size.toULong()) }
 
     override fun mapView(mapView: MKMapView, rendererForOverlay: MKOverlayProtocol): MKOverlayRenderer {
-        val t = trazos.firstOrNull { it.l === rendererForOverlay } ?: return MKOverlayRenderer(rendererForOverlay)
+        val linea = rendererForOverlay as? MKPolyline ?: return MKOverlayRenderer(rendererForOverlay)
+        val t = trazos.firstOrNull { it.clave == linea.title } ?: return MKPolylineRenderer(linea).apply { strokeColor = color(0xFFC21858.toInt()); lineWidth = 5.0 }
         return MKPolylineRenderer(t.l).apply { strokeColor = color(t.color); lineWidth = t.ancho; lineCap = CGLineCap.kCGLineCapRound; lineJoin = CGLineJoin.kCGLineJoinRound; if (t.rayas) lineDashPattern = listOf(7, 9) }
     }
     @ObjCSignatureOverride override fun mapView(mapView: MKMapView, viewForAnnotation: MKAnnotationProtocol): MKAnnotationView? {
