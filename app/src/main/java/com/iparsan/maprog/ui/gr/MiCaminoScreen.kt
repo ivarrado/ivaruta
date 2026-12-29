@@ -98,7 +98,7 @@ fun MiCaminoScreen(onBack: () -> Unit, onOpenLocal: (Long) -> Unit, onOpenRemote
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) aqui() }
 
     when (elige) {
-        "casa" -> { EligeSitio("¿Dónde está tu casa?", "Acércate y toca tu calle. Se guarda en este móvil y no lo ve nadie.", "Esta es mi casa", casa, ::atras) { la, lo, _ -> MiCamino.Sitio(la, lo, MiCamino.CASA).let { MiCamino.ponCasa(it); elige = null; mira(it) } }; return }
+        "casa" -> { EligeSitio("¿Dónde está tu casa?", "Acércate y toca tu calle. Se guarda solo en este móvil.", "Esta es mi casa", casa, ::atras) { la, lo, _ -> MiCamino.Sitio(la, lo, MiCamino.CASA).let { MiCamino.ponCasa(it); elige = null; mira(it) } }; return }
         "otro" -> { EligeSitio("¿Desde dónde sales?", "Busca un pueblo o toca el mapa.", "Salir de aquí", null, ::atras) { la, lo, n -> elige = null; mira(MiCamino.Sitio(la, lo, n ?: SALIDA)) }; return }
     }
 
