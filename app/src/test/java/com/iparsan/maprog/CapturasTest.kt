@@ -222,6 +222,25 @@ class CapturasTest {
     }
     @Test fun version_claro() = version("claro")
     @Test @Config(qualifiers = "+night") fun version_oscuro() = version("oscuro")
+    /** Tu Camino a Santiago: elegir la salida, la propuesta, el mapa entero, y con dos días hechos. Usa los datos de verdad. */
+    private fun miCamino(sufijo: String) {
+        val m = com.iparsan.maprog.ui.gr.MiCamino; m.empieza(null); m.ponCasa(null)
+        va("micamino"); hasta(hasText("Desde mi casa")); espera(1500); foto("micamino-1-salida-$sufijo")
+        toca("Desde mi casa"); hasta(hasText("Esta es mi casa")); espera(5000); foto("micamino-2-casa-$sufijo")
+        escena.close(); m.ponCasa(com.iparsan.maprog.ui.gr.MiCamino.Sitio(37.1870, -3.6060, com.iparsan.maprog.ui.gr.MiCamino.CASA))
+        va("micamino"); hasta(hasText("Ya sabemos dónde está")); toca("Desde mi casa"); hasta(hasText("Hacer este Camino"), 40_000); espera(9000); foto("micamino-3-propuesta-$sufijo")
+        pantalla.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("La app junta", substring = true, ignoreCase = true)); espera(500); pantalla.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Día a día")); espera(1500); foto("micamino-4-dias-$sufijo")
+        val red = runBlocking { com.iparsan.maprog.ui.gr.RedCaminos.carga(app) }; val p = red.propone(37.1870, -3.6060).first(); m.empieza(red.plan(p, m.casa.value!!))
+        runBlocking { p.jornadas.take(2).flatMap { it.trozos }.forEach { app.repo.hechas.pon(com.iparsan.maprog.data.HechaEntity(it.clave, it.etapa.name, it.etapa.ref, 0)) } }
+        escena.close(); va("micamino"); hasta(hasText("Ver la etapa y seguirla"), 40_000); espera(9000); foto("micamino-5-empezado-$sufijo")
+        escena.close(); va("caminos"); hasta(hasText("Tu Camino a Santiago"), 30_000); espera(1500); foto("micamino-6-lista-$sufijo")
+        val id = runBlocking { m.abre(p.jornadas[0], 1, "Tu casa – ${p.jornadas[0].hasta}", m.casa.value) { println("SIN LLEGADA") } }
+        println("DIA 1 guardado: " + runBlocking { app.repo.loadLocal(id)!!.let { "${it.name}, ${it.points.size} puntos, ${it.distanceM}" } })
+        escena.close(); va("trail/local/$id"); espera(12000); foto("micamino-7-dia1-$sufijo")
+        m.empieza(null); m.ponCasa(null)
+    }
+    @Test fun micamino_claro() = miCamino("claro")
+    @Test @Config(qualifiers = "+night") fun micamino_oscuro() = miCamino("oscuro")
     @Test fun caminos_claro() = caminos("claro")
     @Test @Config(qualifiers = "+night") fun caminos_oscuro() = caminos("oscuro")
     @Test fun numeros() {
