@@ -179,9 +179,9 @@ private fun entero(x: Propuesta, salida: MiCamino.Sitio) = listOf(TrackPt(salida
 @Composable
 private fun MapaEntero(x: Propuesta, salida: MiCamino.Sitio, onBack: () -> Unit) {
     val l = remember(x) { lineas(x, salida) }; val p = remember(x) { pines(x, salida) }; val f = remember(x) { entero(x, salida) }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
         OsmMap(Modifier.fillMaxSize(), layer = MapPrefs.layer, lines = l, pins = p, fitTo = f)
-        Box(Modifier.statusBarsPadding().padding(12.dp)) { BotonMapa(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack) }
+        Box(Modifier.padding(12.dp)) { BotonMapa(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack) }
         Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { LayerPicker() }
     }
 }
