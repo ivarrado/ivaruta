@@ -91,8 +91,10 @@ fun MiCaminoScreen(onBack: () -> Unit, onOpenLocal: (Long) -> Unit, onOpenRemote
     BackHandler(elige != null || mapa || plan == null && mirando != null) { atras() }
 
     fun aqui() = scope.launch {
+        if (buscando) return@launch
         buscando = true
-        val u = Ubicacion.actual(ctx); buscando = false
+        // Dentro de casa la primera posición tarda: se insiste una vez antes de rendirse
+        val u = Ubicacion.actual(ctx) ?: Ubicacion.actual(ctx); buscando = false
         if (u != null) mira(MiCamino.Sitio(u.latitude, u.longitude, AQUI)) else Toast.makeText(ctx, "No se sabe dónde estás. Enciende la ubicación del móvil y vuelve a probar.", Toast.LENGTH_LONG).show()
     }
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) aqui() }
