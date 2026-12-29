@@ -164,6 +164,16 @@ final class Recorrido: XCTestCase {
         toca("Buscar ruta"); espera(25); foto("17-circular"); linea("circular"); app.terminate()
     }
 
+    func test19_micamino() {
+        // En el simulador, «donde estoy» es Granada
+        abre("micamino"); ve("Desde mi casa"); foto("19-salida"); toca("Desde mi casa"); ve("Esta es mi casa"); espera(6); foto("19-casa"); toca("Atrás")
+        toca("Desde donde estoy"); permite(); ve("Hacer este Camino", 60); espera(9); foto("19-propuesta"); toca("Ver el mapa entero"); espera(9); foto("19-mapa"); toca("Volver"); espera(2)
+        toca("Hacer este Camino"); ve("Ver la etapa y seguirla"); espera(4); foto("19-empezado"); app.swipeUp(); espera(2); foto("19-dias"); app.swipeDown(); espera(1); app.swipeDown(); espera(1)
+        toca("Ver la etapa y seguirla"); ve("Seguir ruta", 60); espera(9); foto("19-dia1"); app.terminate()
+        // Al volver, sigue donde estaba
+        abre("micamino"); ve("Ver la etapa y seguirla", 40); app.terminate()
+    }
+
     func test18_version() {
         let s = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // Con la app abierta: el aviso de Explora, lo que trae y la tienda. En el simulador no hay ninguna, así que sale la página
