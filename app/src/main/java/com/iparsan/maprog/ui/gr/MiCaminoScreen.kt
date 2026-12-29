@@ -98,7 +98,7 @@ fun MiCaminoScreen(onBack: () -> Unit, onOpenLocal: (Long) -> Unit, onOpenRemote
     val permiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) aqui() }
 
     when (elige) {
-        "casa" -> { EligeSitio("¿Dónde está tu casa?", "Acércate y toca tu calle. Se guarda en este móvil y no lo ve nadie.", "Esta es mi casa", casa, ::atras) { la, lo, _ -> MiCamino.Sitio(la, lo, MiCamino.CASA).let { MiCamino.ponCasa(it); elige = null; mira(it) } }; return }
+        "casa" -> { EligeSitio("¿Dónde está tu casa?", "Acércate y toca tu calle. Se guarda solo en este móvil.", "Esta es mi casa", casa, ::atras) { la, lo, _ -> MiCamino.Sitio(la, lo, MiCamino.CASA).let { MiCamino.ponCasa(it); elige = null; mira(it) } }; return }
         "otro" -> { EligeSitio("¿Desde dónde sales?", "Busca un pueblo o toca el mapa.", "Salir de aquí", null, ::atras) { la, lo, n -> elige = null; mira(MiCamino.Sitio(la, lo, n ?: SALIDA)) }; return }
     }
 
@@ -179,9 +179,9 @@ private fun entero(x: Propuesta, salida: MiCamino.Sitio) = listOf(TrackPt(salida
 @Composable
 private fun MapaEntero(x: Propuesta, salida: MiCamino.Sitio, onBack: () -> Unit) {
     val l = remember(x) { lineas(x, salida) }; val p = remember(x) { pines(x, salida) }; val f = remember(x) { entero(x, salida) }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
         OsmMap(Modifier.fillMaxSize(), layer = MapPrefs.layer, lines = l, pins = p, fitTo = f)
-        Box(Modifier.statusBarsPadding().padding(12.dp)) { BotonMapa(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack) }
+        Box(Modifier.padding(12.dp)) { BotonMapa(Icons.AutoMirrored.Filled.ArrowBack, "Volver", onClick = onBack) }
         Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { LayerPicker() }
     }
 }
