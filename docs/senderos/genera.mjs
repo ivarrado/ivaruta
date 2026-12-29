@@ -25,7 +25,7 @@ const rutas = todas.map((t) => {
 const provincias = [...Map.groupBy(rutas.filter((r) => r.province), (r) => r.province)].map(([p, l]) => ({ p, l, s: slug(p) })).sort((a, b) => a.p.localeCompare(b.p, "es"));
 const con = provincias.filter((x) => x.l.length >= MINIMO), sin = provincias.filter((x) => x.l.length < MINIMO);
 
-const APK = "https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk";
+const APK = "https://github.com/ivarrado/ivaruta-descargas/raw/main/Ivaruta.apk";
 const pie = /<footer[\s\S]*?<\/footer>/.exec(readFileSync(join(docs, "ruta/index.html"), "utf8"))[0];
 const pagina = ({ url, titulo, desc, h1, entrada, cuerpo, migas, extra = "", fin = "" }) => `<!DOCTYPE html>
 <html lang="es">

@@ -51,4 +51,4 @@ export function filtro(texto) {
 export const nodo = (etiqueta, props = {}, ...hijos) => { const e = Object.assign(document.createElement(etiqueta), props); e.append(...hijos.filter((h) => h != null)); return e; };
 /** Dirección segura para un enlace o una imagen que viene de la base de datos. */
 export const segura = (u) => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : null; } catch { return null; } };
-export const APK = "https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk";
+export const APK = "https://github.com/ivarrado/ivaruta-descargas/raw/main/Ivaruta.apk";
