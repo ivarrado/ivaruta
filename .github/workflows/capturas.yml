@@ -1,0 +1,16 @@
+name: Capturas
+on: { push: { branches: [capturas-version] } }
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew testWebDebugUnitTest --tests '*CapturasTest.micamino*' -Pcapturas -Proborazzi.test.record=true -i 2>&1 | grep -vE "^(Task|Resolve|Skipping|Caching|Build cache|file or directory)" | tail -400
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: capturas, path: "app/build/capturas\napp/build/reports/tests" }
