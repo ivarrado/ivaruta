@@ -31,6 +31,16 @@
       ],
       "versions": [
         {
+          "version": "2.4.0",
+          "buildVersion": "21",
+          "date": "2026-12-29T12:52:36+00:00",
+          "localizedDescription": "Tu Camino a Santiago: di dónde vives o dónde estás y la app te lleva por el Camino oficial más cercano, etapa a etapa, hasta Santiago de Compostela. Está en Explora, en Caminos de Santiago.",
+          "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.4.0-21/Ivaruta.ipa",
+          "size": 21554672,
+          "sha256": "94f7ef0146e987feb44dfa7707d925053f82a459040beb083242b50f9648d86d",
+          "minOSVersion": "16.4"
+        },
+        {
           "version": "2.3.0",
           "buildVersion": "18",
           "date": "2026-12-25T20:04:32+00:00",
@@ -61,11 +71,11 @@
           "NSPhotoLibraryAddUsageDescription": "Para guardar en tus fotos la imagen de la ruta que compartes."
         }
       },
-      "version": "2.3.0",
-      "versionDate": "2026-12-25T20:04:32+00:00",
-      "versionDescription": "Ivaruta te avisa cuando hay una versión nueva, para que no tengas que ir a buscarla. Se puede quitar en Ajustes.",
-      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.3.0-18/Ivaruta.ipa",
-      "size": 21372928
+      "version": "2.4.0",
+      "versionDate": "2026-12-29T12:52:36+00:00",
+      "versionDescription": "Tu Camino a Santiago: di dónde vives o dónde estás y la app te lleva por el Camino oficial más cercano, etapa a etapa, hasta Santiago de Compostela. Está en Explora, en Caminos de Santiago.",
+      "downloadURL": "https://github.com/ivarrado/ivaruta/releases/download/iphone-2.4.0-21/Ivaruta.ipa",
+      "size": 21554672
     }
   ],
   "news": []
