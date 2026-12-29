@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Qué entra en la copia de seguridad de Google: tus rutas y ajustes. La sesión iniciada, no. -->
+<!-- Qué entra en la copia de seguridad de Google: tus rutas y ajustes. La sesión iniciada y dónde está tu casa, no. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="database" path="maprog.db" />
@@ -13,6 +13,7 @@
         <include domain="database" path="maprog.db-wal" />
         <include domain="sharedpref" path="ajustes.xml" />
         <include domain="sharedpref" path="mapa.xml" />
+        <include domain="sharedpref" path="mi_camino.xml" />
         <include domain="file" path="photos" />
     </device-transfer>
 </data-extraction-rules>

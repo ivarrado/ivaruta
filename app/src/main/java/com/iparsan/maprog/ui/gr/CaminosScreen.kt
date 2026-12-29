@@ -49,6 +49,7 @@ data class Camino(val codigo: String, val nombre: String, val etapas: List<Etapa
 object Caminos {
     /** Los que más gente hace, en el orden en que se enseñan. Los de Francia y Portugal que llegan a España tienen su apartado. */
     private val conocidos = listOf("ES01a", "ES01b", "ES01c", "ES03a", "ES05a", "PT01a", "ES02a", "PT03a", "ES18a", "ES06a", "ES04a", "ES07a", "ES17a")
+    internal fun conocido(codigo: String) = codigo.substringAfter(':') in conocidos
     private val forma = Regex("""^camino:([A-Z]{2}\d{2}[a-z]?)-(\d+)([a-z]*)""")
 
     internal fun numero(e: EtapaCamino) = forma.find(e.codigo)?.groupValues?.get(2)?.toInt() ?: 0
@@ -90,7 +91,7 @@ object Caminos {
 /** Los Caminos de Santiago oficiales, con lo que llevas hecho de cada uno. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CaminosScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun CaminosScreen(onBack: () -> Unit, onMio: () -> Unit, onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
     val hechas by MaprogApp.instance.repo.hechas.todas().collectAsState(initial = emptyList()); val si = remember(hechas) { hechas.map { it.remoteId }.toSet() }
     val (caminos, fallo, otra) = pide(Unit) { Caminos.todos(ctx) }
@@ -100,6 +101,7 @@ fun CaminosScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
         if (caminos == null) { if (fallo != null) Vacio("No se han podido cargar", fallo, icono = Icons.Filled.CloudOff, accion = "Reintentar", onAccion = otra) else repeat(4) { EsqueletoTarjeta() }; return }
         val apartados = remember(caminos, texto, si) { Caminos.apartados(caminos.filter { Caminos.coincide(it, texto) }, si) }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { EntradaMiCamino(onMio) }
             item { OutlinedTextField(texto, { texto = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text("Primitivo, Granada, Sarria") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, singleLine = true, shape = RoundedCornerShape(14.dp)) }
             if (apartados.isEmpty()) item { Vacio("Ningún Camino con «${texto.trim()}»", "Prueba con el nombre, la provincia o un pueblo por el que pase.", icono = Icons.Filled.Search) }
             for ((titulo, lista) in apartados) {

@@ -79,11 +79,11 @@ object Rutero {
         return com.iparsan.maprog.util.Terreno.conAltura(polilinea(forma))
     }
 
-    /** Formato «encoded polyline» con seis decimales. */
-    internal fun polilinea(s: String): List<TrackPt> {
+    /** Formato «encoded polyline», con seis decimales si no se dice otra cosa. */
+    internal fun polilinea(s: String, escala: Double = 1e6): List<TrackPt> {
         val out = ArrayList<TrackPt>(); var i = 0; var la = 0; var lo = 0
         fun num(): Int { var r = 0; var k = 0; while (true) { val c = s[i++].code - 63; r = r or (c and 31 shl k); k += 5; if (c < 32) break }; return if (r and 1 != 0) (r shr 1).inv() else r shr 1 }
-        while (i < s.length) { la += num(); lo += num(); out += TrackPt(la / 1e6, lo / 1e6) }
+        while (i < s.length) { la += num(); lo += num(); out += TrackPt(la / escala, lo / escala) }
         return out
     }
 
