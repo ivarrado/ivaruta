@@ -54,6 +54,7 @@ class MaprogApp : Application(), ImageLoaderFactory {
         RecordingService.createChannel(this)
         EnVivo.init(this)
         Versiones.init(this)
+        com.iparsan.maprog.ui.gr.MiCamino.init(this)
         // Si la app se cerró con una grabación a medias, se recupera (y también la ruta que se estaba siguiendo)
         Recorder.init(filesDir.resolve("grabacion"))
         ambito.launch {

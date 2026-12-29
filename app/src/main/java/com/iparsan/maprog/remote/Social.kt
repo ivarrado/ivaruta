@@ -579,6 +579,11 @@ object Social {
         return out
     }
 
+    /** La red que une unos Caminos con otros hasta Santiago. */
+    suspend fun redCaminos(): List<com.iparsan.maprog.ui.gr.NodoRed> =
+        c().from("caminos_red").select(io.github.jan.supabase.postgrest.query.Columns.list("datos")).decodeSingle<FilaRed>().datos
+    @Serializable private class FilaRed(val datos: List<com.iparsan.maprog.ui.gr.NodoRed>)
+
     suspend fun hasClapped(trailId: String): Boolean {
         val uid = currentUserId() ?: return false
         return c().from("claps").select { filter { eq("trail_id", trailId); eq("user_id", uid) } }.decodeList<Clap>().isNotEmpty()

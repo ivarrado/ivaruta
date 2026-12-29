@@ -76,6 +76,7 @@ import com.iparsan.maprog.ui.gr.CaminoEtapasScreen
 import com.iparsan.maprog.ui.gr.CaminosScreen
 import com.iparsan.maprog.ui.gr.GrEtapasScreen
 import com.iparsan.maprog.ui.gr.GrScreen
+import com.iparsan.maprog.ui.gr.MiCaminoScreen
 import com.iparsan.maprog.ui.mapas.ZonasScreen
 import com.iparsan.maprog.ui.plan.PlanScreen
 import com.iparsan.maprog.ui.stats.StatsScreen
@@ -107,6 +108,7 @@ object Routes {
     const val NUMEROS = "numeros"
     const val GR = "gr"
     const val CAMINOS = "caminos"
+    const val MI_CAMINO = "micamino"
     fun localTrail(id: Long) = "trail/local/$id"
     fun remoteTrail(id: String) = "trail/remote/$id"
     fun user(id: String) = "user/$id"
@@ -229,7 +231,7 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
     // Iconos de la barra de estado: blancos sobre el verde de la marca y las fotos; oscuros en las pantallas claras
     val actividad = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(route, oscuro) {
-        val claras = route in setOf(Routes.AJUSTES, Routes.ZONAS, Routes.NUMEROS, Routes.GR, "gr/{ref}", Routes.CAMINOS, "camino/{codigo}", "user/{id}", "list/{id}", Routes.IMPORTAR)
+        val claras = route in setOf(Routes.AJUSTES, Routes.ZONAS, Routes.NUMEROS, Routes.GR, "gr/{ref}", Routes.CAMINOS, "camino/{codigo}", Routes.MI_CAMINO, "user/{id}", "list/{id}", Routes.IMPORTAR)
         actividad?.window?.let { w -> WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightStatusBars = claras && !oscuro }
     }
     LaunchedEffect(destino) {
@@ -266,7 +268,8 @@ private fun MaprogRoot(destino: String?, oscuro: Boolean, onAbierto: () -> Unit)
                 composable(Routes.NUMEROS) { StatsScreen({ nav.popBackStack() }) { nav.navigate(Routes.localTrail(it)) } }
                 composable(Routes.GR) { GrScreen({ nav.popBackStack() }) { nav.navigate("gr/${Uri.encode(it)}") } }
                 composable("gr/{ref}") { e -> GrEtapasScreen(e.arguments?.getString("ref").orEmpty(), { nav.popBackStack() }) { nav.navigate(Routes.remoteTrail(it)) } }
-                composable(Routes.CAMINOS) { CaminosScreen({ nav.popBackStack() }) { nav.navigate("camino/$it") } }
+                composable(Routes.CAMINOS) { CaminosScreen({ nav.popBackStack() }, { nav.navigate(Routes.MI_CAMINO) }) { nav.navigate("camino/$it") } }
+                composable(Routes.MI_CAMINO) { MiCaminoScreen({ nav.popBackStack() }, { nav.navigate(Routes.localTrail(it)) }) { nav.navigate(Routes.remoteTrail(it)) } }
                 composable("camino/{codigo}") { e -> CaminoEtapasScreen(e.arguments?.getString("codigo").orEmpty(), { nav.popBackStack() }) { nav.navigate(Routes.remoteTrail(it)) } }
                 composable("tresd/{tipo}/{id}") { e -> val id = e.arguments?.getString("id").orEmpty(); val local = e.arguments?.getString("tipo") == "local"; TresDScreen(if (local) id.toLongOrNull() else null, id.takeIf { !local }) { nav.popBackStack() } }
                 composable(Routes.IMPORTAR, listOf(navArgument("url") { type = NavType.StringType; nullable = true; defaultValue = null })) { e ->
