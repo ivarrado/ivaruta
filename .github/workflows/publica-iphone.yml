@@ -1,0 +1,55 @@
+name: Publicar iPhone
+
+# Publica la app de iPhone sin subir nada a mano. En tienda/publicar.txt va el número de la compilación que se quiere
+# (el de la dirección de «iPhone» en Actions); al fusionar ese cambio en la rama iphone, se publica esa misma, sin volver a compilar.
+on:
+  push:
+    branches: [iphone]
+    paths: ['tienda/publicar.txt']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publica-iphone
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Coger la app ya compilada
+        run: |
+          R=$(head -1 tienda/publicar.txt | tr -dc 0-9)
+          gh run view "$R" --json workflowName,headBranch --jq '.workflowName + " " + .headBranch' | grep -qx "iPhone iphone"
+          # La app y los cálculos tienen que haber salido bien. El recorrido por las pantallas se revisa antes de fusionar
+          test "$(gh run view "$R" --json jobs --jq '[.jobs[] | select((.name == "ipa" or .name == "calculos") and .conclusion == "success")] | length')" = 2
+          gh run download "$R" -n Ivaruta-ipa -D ipa
+      - name: Publicar
+        run: |
+          T=$(python3 tienda/publica.py ipa/Ivaruta.ipa)
+          V=$(echo "$T" | cut -d- -f2)
+          {
+            cat novedades.txt
+            echo
+            echo "Para iOS 16.4 o posterior. **No se instala abriendo este archivo.** Los pasos están en https://ivaruta.app/iphone/"
+            echo
+            echo "Dirección para añadirla en AltStore o SideStore:"
+            echo
+            echo '```'
+            echo "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/fuente.json"
+            echo '```'
+          } > notas.md
+          # Siempre como Pre-release: «Latest» es la de Android, que es la que descarga la web
+          gh release view "$T" > /dev/null 2>&1 || gh release create "$T" ipa/Ivaruta.ipa --target "$GITHUB_SHA" --prerelease --title "Ivaruta para iPhone $V" --notes-file notas.md
+      - name: Apuntarla en la ficha de AltStore y SideStore
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tienda/fuente.json
+          git diff --cached --quiet || git commit -m "Tienda del iPhone: $(python3 -c 'import json; print(json.load(open("tienda/fuente.json"))["apps"][0]["version"])')"
+          git push origin HEAD:iphone
