@@ -133,7 +133,7 @@ fun AjustesScreen(onBack: () -> Unit, onZonas: () -> Unit = {}) {
             Enlace("Escríbenos", "yo@ivarrado.me") { abre("mailto:yo@ivarrado.me?subject=Ivaruta%20${BuildConfig.VERSION_NAME}") }
             Text(
                 "Versión ${BuildConfig.VERSION_NAME}\n\nMapas: colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA), IGN y PNOA (CC BY 4.0 ign.es, scne.es) y Google.\n" +
-                    "Senderos señalizados en el mapa: waymarkedtrails.org (CC BY-SA).\nSenderos homologados: FEDME, del Centro de Descargas del CNIG (CC BY 4.0).\nCaminos de Santiago: FEAACS y asociaciones jacobeas, con datos del IGN (CC BY 4.0).\nCimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).\nRelieve: Terrain Tiles, en AWS Open Data.\nCaminos del planificador: BRouter y Valhalla, con datos de OpenStreetMap.\nVista 3D: MapLibre (BSD).\nPrevisión: MET Norway (CC BY 4.0).\nLetra: Barlow, de Jeremy Tribby (OFL).",
+                    "Senderos señalizados en el mapa: waymarkedtrails.org (CC BY-SA).\nSenderos homologados: FEDME, del Centro de Descargas del CNIG (CC BY 4.0).\nCaminos de Santiago: FEAACS y asociaciones jacobeas, con datos del IGN (CC BY 4.0).\nCimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).\nRelieve: Terrain Tiles, en AWS Open Data, y Mapterhorn.\nCaminos del planificador: BRouter y Valhalla, con datos de OpenStreetMap.\nVista 3D: MapLibre (BSD).\nPrevisión: MET Norway (CC BY 4.0).\nLetra: Barlow, de Jeremy Tribby (OFL).",
                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

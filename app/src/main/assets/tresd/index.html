@@ -5,6 +5,6 @@ let v = null; const app = window.Ivaruta || { avisa() {}, listo() {}, falla() {}
 // Si algo se rompe y al cabo de un rato no hay mapa, se dice, en vez de dejar la rueda girando para siempre
 let hecho = false, roto = false; const rompe = (e) => { if (hecho || roto) return; roto = true; setTimeout(() => { if (!hecho) app.falla(String(e)); }, 20000); };
 addEventListener("error", (e) => rompe(e.message)); addEventListener("unhandledrejection", (e) => rompe(e.reason));
-function pon(puntos) { v = Vuelo("mapa", puntos, { avisa: (m, e, si) => app.avisa(m, e || 0, si), listo: () => { hecho = true; app.listo(); }, falla: (e) => app.falla(e) }); }
+function pon(puntos) { v = Vuelo("mapa", puntos, { avisa: (m, e, si) => app.avisa(m, e || 0, si), listo: () => { hecho = true; app.listo(); }, falla: (e) => { if (e !== "relieve" && e !== "foto") hecho = true; app.falla(e); } }); }
 if (window.Ivaruta) pon(JSON.parse(window.Ivaruta.puntos()));
 </script></body></html>

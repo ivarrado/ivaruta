@@ -16,7 +16,7 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 | | Rutas que pasan por un sitio, aunque empiecen lejos: se mantiene pulsado el mapa | Índice de casillas de 500 m dentro de la app |
 | | Todos los GR, etapa a etapa, con lo que llevas hecho | |
 | **Preparar** | Planificador: se toca el mapa y la ruta sigue los caminos. Ida y vuelta, cerrar vuelta, deshacer y circulares automáticas de los km que se pidan | BRouter, con Valhalla de reserva |
-| | Vista 3D y vuelo por encima de la ruta | MapLibre, relieve de Terrain Tiles y foto del PNOA |
+| | Vista 3D y vuelo por encima de la ruta | MapLibre, relieve de Terrain Tiles (o Mapterhorn si no llega) y foto del PNOA |
 | | Tiempo por horas a lo largo de la ruta, según a qué hora se pasa por cada punto y a qué altitud | MET Norway, a través de una función propia |
 | | Reparto en jornadas de esfuerzo parecido, acabando en refugios | |
 | | Fuentes, refugios, miradores y cimas del camino | 181.000 puntos de OpenStreetMap dentro de la app |
@@ -98,7 +98,7 @@ La web sale de la carpeta `docs` de este repositorio.
 - Caminos de Santiago: © FEAACS y asociaciones jacobeas europeas, datos de «Caminos de Santiago en Europa» del IGN (CC BY 4.0), con el trazado simplificado. Están todos los de España y, de Francia y Portugal, los que llegan hasta ella.
 - Mapas: Instituto Geográfico Nacional y PNOA (CC BY 4.0 ign.es, scne.es), colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA) y waymarkedtrails.org (CC BY-SA).
 - Cimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).
-- Relieve: Terrain Tiles, en AWS Open Data. Algunas altitudes: Copernicus DEM, a través de Open-Meteo (CC BY 4.0).
+- Relieve: Terrain Tiles, en AWS Open Data; en el 3D, Mapterhorn como respaldo. Algunas altitudes: Copernicus DEM, a través de Open-Meteo (CC BY 4.0).
 - Previsión: MET Norway (CC BY 4.0).
 - Fotos de los senderos: Wikimedia Commons, con su autor y su licencia en cada ficha.
 - Letra: Barlow, de Jeremy Tribby (OFL). Vista 3D: MapLibre GL JS (BSD).
