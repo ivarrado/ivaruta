@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ivaruta para iPhone: cómo instalarla gratis</title>
-<meta name="description" content="Cómo instalar Ivaruta en un iPhone, gratis y sin la App Store, con un ordenador o solo con el iPhone. Rutas de senderismo por España, también sin cobertura.">
+<meta name="description" content="Cómo instalar Ivaruta en un iPhone, gratis y sin la App Store, solo con el iPhone o con un ordenador. Rutas de senderismo por España, también sin cobertura.">
 <meta name="theme-color" content="#0F3D3A">
 <link rel="canonical" href="https://ivaruta.app/iphone/">
 <meta property="og:title" content="Ivaruta para iPhone">
@@ -47,6 +47,9 @@ main .aviso.junto{margin:26px 0 0}
 .pasos .copia:hover{background:var(--pinsapo-m)}
 .pasos>li>div{min-width:0}
 main h2{scroll-margin-top:20px}
+main h3{font-size:23px;margin:38px 0 0}
+.seguidos{counter-reset:n}
+.seguidos .pasos{counter-reset:none;margin-top:12px}
 .fotos{max-width:none;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:70px}
 .fotos img{display:block;width:100%;height:auto;border-radius:26px;border:6px solid var(--tinta);background:var(--tinta)}
 @media (max-width:820px){.fotos{grid-template-columns:1fr 1fr;gap:14px}.formas{grid-template-columns:1fr}.tienda{padding:20px}.tienda .boton{width:100%;text-align:center;justify-content:center}}
@@ -68,11 +71,51 @@ main h2{scroll-margin-top:20px}
 
   <h2 id="instalar">Elige cómo instalarla</h2>
   <div class="formas">
-    <a href="#ordenador"><b>Con un ordenador</b><span>La más fiable. Con iOS 16.4 o posterior, un cable y Windows, Mac o Linux.</span></a>
-    <a href="#sin-ordenador"><b>Solo con el iPhone</b><span>Con iOS 27 o posterior y wifi. Lleva más pasos.</span></a>
+    <a href="#sin-ordenador"><b>Solo con el iPhone</b><span>Con iOS 27 o posterior y wifi. No necesitas nada más.</span></a>
+    <a href="#ordenador"><b>Con un ordenador</b><span>Menos pasos. Con iOS 16.4 o posterior, un cable y Windows, Mac o Linux.</span></a>
   </div>
   <p>En las dos necesitas una cuenta de Apple, que es gratuita.</p>
   <p class="aviso junto"><b>Usa solo las direcciones de esta página.</b> Los programas que verás son gratuitos y tienen el código publicado, pero no son de Apple ni de Ivaruta, y les das tu cuenta de Apple para firmar la app. Hay copias falsas que podrían robártela. Si prefieres no usar tu cuenta de siempre, crea otra solo para esto.</p>
+
+  <h2 id="sin-ordenador">Solo con el iPhone</h2>
+  <p>Necesitas <b>iOS 27 o posterior</b> (míralo en Ajustes, General, Información) y estar conectado a una <b>wifi</b>. Se hace con <a href="https://github.com/FrizzleM/siboot">siboot</a>, un programa que firma Ivaruta con tu cuenta de Apple y la instala en el propio iPhone. Es una forma muy nueva: si se te atasca, <a href="#ordenador">usa un ordenador</a>.</p>
+  <div class="seguidos">
+  <h3>Prepara el iPhone</h3>
+  <ol class="pasos">
+    <li><div><b>Instala dos apps gratuitas</b> de la App Store: <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a>, donde funciona siboot, y <a href="https://apps.apple.com/app/id1441195209">WireGuard</a>, que deja que el iPhone se conecte consigo mismo.</div></li>
+    <li><div><b>Descarga el archivo <a href="https://sideinstaller.net/loopback">Loopback.conf</a></b> con Safari. Se guarda en la app Archivos, en Descargas.</div></li>
+    <li><div><b>Añádelo a WireGuard.</b> Abre WireGuard, pulsa <b>+</b>, luego <b>Crear desde archivo</b> (Create from file or archive), y elige Loopback.conf. Acepta cuando el iPhone pregunte si puede añadir una configuración de VPN.</div></li>
+    <li><div><b>Activa Loopback</b> con su interruptor. Si usas otra VPN, se apagará: el iPhone solo admite una a la vez.</div></li>
+  </ol>
+  <h3>Abre siboot</h3>
+  <ol class="pasos">
+    <li><div><b>Copia esta línea.</b>
+      <code id="linea">curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh</code>
+      <button class="boton copia" type="button" data-copia="linea">Copiar línea</button></div></li>
+    <li><div><b>Pégala en a-Shell mini y pulsa Intro.</b> Sale una pantalla negra con texto: es normal. Mantén pulsado para pegar. En unos segundos se abre siboot a pantalla completa.</div></li>
+    <li><div><b>Pulsa Permitir</b> cuando pregunte por la red local. Sin ese permiso no funciona.</div></li>
+  </ol>
+  <h3>Elige Ivaruta</h3>
+  <ol class="pasos">
+    <li><div><b>Vuelve aquí y copia el enlace de Ivaruta.</b>
+      <code id="enlace">https://raw.githubusercontent.com/ivarrado/ivaruta-descargas/iphone/tienda/iphone-2.4.0-21/Ivaruta.ipa</code>
+      <button class="boton copia" type="button" data-copia="enlace">Copiar enlace</button></div></li>
+    <li><div><b>En siboot, ve a Instalar y elige IPA personalizado.</b> Pega el enlace donde pone «Pega un enlace de descarga» y pulsa <b>Obtener</b>. Cuando salga el nombre de Ivaruta, pulsa <b>Instalar</b>.</div></li>
+  </ol>
+  <h3>Empareja el iPhone, solo la primera vez</h3>
+  <ol class="pasos">
+    <li><div><b>Pulsa Empezar a emparejar.</b> Aparece una ventanita flotante con un código de 6 cifras. No la cierres.</div></li>
+    <li><div><b>Abre Ajustes, Privacidad y seguridad, Modo de desarrollador</b> y baja hasta el final. Pulsa <b>Pair with siboot</b>.</div></li>
+    <li><div><b>Escribe el código de desbloqueo del iPhone</b> y después <b>las 6 cifras</b> de la ventanita. Son dos códigos distintos.</div></li>
+    <li><div><b>¿El Modo de desarrollador estaba apagado?</b> Actívalo y deja que el iPhone se reinicie. Al encenderse, confírmalo, activa otra vez Loopback en WireGuard, abre a-Shell mini, escribe <b>siboot</b> y pulsa Intro. Después vuelve a pulsar <b>Instalar</b>.</div></li>
+  </ol>
+  <h3>Firma e instala</h3>
+  <ol class="pasos">
+    <li><div><b>Vuelve a a-Shell mini e inicia sesión</b> con el correo y la contraseña de tu cuenta de Apple, y el código que te llegue. Según sus autores, la contraseña solo se envía a Apple y no se guarda.</div></li>
+    <li><div><b>Espera a que termine.</b> Puedes usar otras apps, pero no cierres a-Shell mini. Si pregunta si quieres <b>revocar</b> un certificado, es porque ya habías instalado otra app así con esa cuenta: si aceptas, esa app no se abrirá hasta que la vuelvas a firmar.</div></li>
+    <li><div><b>Haz los <a href="#ultimos">últimos pasos</a></b> y ya puedes abrir Ivaruta. Cuando acabes, puedes apagar Loopback.</div></li>
+  </ol>
+  </div>
 
   <h2 id="ordenador">Con un ordenador</h2>
   <p>Se hace con <a href="https://iloader.app">iloader</a>.</p>
@@ -86,22 +129,6 @@ main h2{scroll-margin-top:20px}
     <li><div><b>Sigue con los <a href="#ultimos">últimos pasos en el iPhone</a>.</b></div></li>
   </ol>
 
-  <h2 id="sin-ordenador">Solo con el iPhone</h2>
-  <p>Se hace con <a href="https://github.com/FrizzleM/siboot">siboot</a>, que funciona dentro de una app de la App Store. Necesitas iOS 27 o posterior y estar conectado a una wifi. Es una forma muy nueva: si se te atasca, usa un ordenador.</p>
-  <ol class="pasos">
-    <li><div><b>Instala dos apps gratuitas</b> de la App Store: <a href="https://apps.apple.com/app/id1543537943">a-Shell mini</a> y <a href="https://apps.apple.com/app/id1441195209">WireGuard</a>.</div></li>
-    <li><div><b>Descarga el archivo <a href="https://sideinstaller.net/loopback">Loopback.conf</a>.</b> En WireGuard, pulsa <b>+</b>, luego <b>Crear desde archivo</b>, y elígelo. Después activa <b>Loopback</b>. Es una conexión del iPhone consigo mismo: no envía nada fuera.</div></li>
-    <li><div><b>Abre a-Shell mini, pega esta línea y pulsa Intro.</b> Acepta el permiso de red local.
-      <code id="linea">curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh</code>
-      <button class="boton copia" type="button" data-copia="linea">Copiar línea</button></div></li>
-    <li><div><b>En la pestaña Instalar, elige IPA personalizado</b> y pega este enlace donde pone «Pega un enlace de descarga». Después pulsa <b>Instalar</b>.
-      <code id="enlace">https://raw.githubusercontent.com/ivarrado/ivaruta-descargas/iphone/tienda/iphone-2.4.0-21/Ivaruta.ipa</code>
-      <button class="boton copia" type="button" data-copia="enlace">Copiar enlace</button></div></li>
-    <li><div><b>Empareja el iPhone.</b> Pulsa <b>Empezar a emparejar</b>: sale una ventanita con un código. Ve a <b>Ajustes, Privacidad y seguridad, Modo de desarrollador</b>, baja del todo, pulsa <b>Pair with siboot</b> y escribe el código. Si te pide activar el Modo de desarrollador, actívalo, deja que el iPhone se reinicie, abre a-Shell mini y escribe <b>siboot</b>.</div></li>
-    <li><div><b>Vuelve a a-Shell mini e inicia sesión</b> con tu cuenta de Apple. No cierres la app hasta que termine.</div></li>
-    <li><div><b>Sigue con los <a href="#ultimos">últimos pasos</a>.</b></div></li>
-  </ol>
-
   <h2 id="ultimos">Últimos pasos en el iPhone</h2>
   <ol class="pasos">
     <li><div><b>Confía en tu cuenta.</b> Ve a <b>Ajustes, General, VPN y gestión de dispositivos</b>, toca tu correo y pulsa <b>Confiar</b>.</div></li>
@@ -112,10 +139,19 @@ main h2{scroll-margin-top:20px}
   <h2 id="renovar">Renuévala cada 7 días</h2>
   <p>Es un límite de Apple para las cuentas gratuitas. Pasado ese tiempo, la app deja de abrirse hasta que la renueves.</p>
   <ul>
+    <li><b>Solo con el iPhone:</b> con wifi, activa Loopback en WireGuard, abre a-Shell mini, escribe <b>siboot</b> y pulsa <b>Renovar todas</b> en <b>Mis apps</b>. No hay que volver a emparejar.</li>
     <li><b>Con el ordenador:</b> conecta el iPhone y vuelve a importar Ivaruta.ipa en iloader, con la misma cuenta de Apple.</li>
-    <li><b>Solo con el iPhone:</b> activa Loopback en WireGuard, abre a-Shell mini, escribe <b>siboot</b> y pulsa <b>Renovar todas</b> en <b>Mis apps</b>. También puede hacerlo solo cada día, <a href="https://github.com/FrizzleM/siboot/blob/main/ashell/README.md#refreshing-from-shortcuts">con un atajo</a> (en inglés).</li>
     <li><b>No la borres para renovarla.</b> Perderías las rutas que no hayas exportado.</li>
   </ul>
+
+  <h3>Que se renueve sola cada día</h3>
+  <p>Si la instalaste solo con el iPhone, puedes dejarlo automático con la app <b>Atajos</b>:</p>
+  <ol class="pasos">
+    <li><div>Crea un atajo y añade la acción <b>Configurar VPN</b>: conectar a <b>Loopback</b>.</div></li>
+    <li><div>Añade la acción <b>Execute Long Command</b> de a-Shell mini y escribe <b>siboot refresh</b>. No uses «Execute Command»: se corta a los 10 segundos.</div></li>
+    <li><div>Añade <b>Mostrar notificación</b> con el resultado, para saber si ha ido bien.</div></li>
+    <li><div>En <b>Automatización</b>, crea una por hora del día, <b>Diariamente</b> y <b>Ejecutar inmediatamente</b>, y elige ese atajo. A esa hora el iPhone tiene que estar en una wifi.</div></li>
+  </ol>
 
   <h2 id="errores">Si algo falla</h2>
   <ul>
@@ -123,6 +159,7 @@ main h2{scroll-margin-top:20px}
     <li><b>Error -29004.</b> En iloader, abre <b>Configuración</b>, pulsa <b>Restablecer estado de Anisette</b> una vez y vuelve a iniciar sesión. En siboot, escribe <b>siboot update</b> en a-Shell mini y prueba otra vez.</li>
     <li><b>iloader no ve el iPhone.</b> Desbloquéalo, vuelve a conectar el cable, pulsa <b>Confiar</b> y actualiza la lista.</li>
     <li><b>No sale «Pair with siboot».</b> Solo aparece mientras siboot espera. Sal del Modo de desarrollador y vuelve a entrar sin cerrar la ventanita del código.</li>
+    <li><b>siboot dice que Loopback no está activado.</b> Comprueba que tienes wifi y que el modo avión está apagado. En WireGuard, apaga y enciende Loopback.</li>
   </ul>
   <p>No escribas la contraseña muchas veces seguidas: Apple puede bloquearte la cuenta.</p>
 
