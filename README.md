@@ -2,9 +2,9 @@
 
 # Ivaruta
 
-App para Android e iPhone, libre y sin anuncios, para encontrar, planificar, grabar y seguir rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.
+App para Android e iPhone, gratis y sin anuncios, para encontrar, planificar, grabar y seguir rutas por España, también sin cobertura. Si te sales del camino, el móvil vibra y te dice hacia dónde volver.
 
-**[ivaruta.app](https://ivaruta.app)** | [Descargar para Android](../../releases/latest/download/Ivaruta.apk) | [Instalar en iPhone](https://ivaruta.app/iphone/) | [Privacidad](https://ivaruta.app/privacidad/)
+**[ivaruta.app](https://ivaruta.app)** | [Descargar para Android](https://github.com/ivarrado/ivaruta-descargas/raw/main/Ivaruta.apk) | [Instalar en iPhone](https://ivaruta.app/iphone/) | [Privacidad](https://ivaruta.app/privacidad/)
 
 Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere Android 8.0 o iOS 16.4, o superior. El código de la versión para iPhone está en la rama [`iphone`](../../tree/iphone).
 
@@ -16,7 +16,7 @@ Es un proyecto de clase de [ivarrado](https://github.com/ivarrado). Requiere And
 | | Rutas que pasan por un sitio, aunque empiecen lejos: se mantiene pulsado el mapa | Índice de casillas de 500 m dentro de la app |
 | | Todos los GR, etapa a etapa, con lo que llevas hecho | |
 | **Preparar** | Planificador: se toca el mapa y la ruta sigue los caminos. Ida y vuelta, cerrar vuelta, deshacer y circulares automáticas de los km que se pidan | BRouter, con Valhalla de reserva |
-| | Vista 3D y vuelo por encima de la ruta | MapLibre, relieve de Terrain Tiles y foto del PNOA |
+| | Vista 3D y vuelo por encima de la ruta | MapLibre, relieve de Terrain Tiles (o Mapterhorn si no llega) y foto del PNOA |
 | | Tiempo por horas a lo largo de la ruta, según a qué hora se pasa por cada punto y a qué altitud | MET Norway, a través de una función propia |
 | | Reparto en jornadas de esfuerzo parecido, acabando en refugios | |
 | | Fuentes, refugios, miradores y cimas del camino | 181.000 puntos de OpenStreetMap dentro de la app |
@@ -77,17 +77,28 @@ node supabase/tests/migracion.test.mjs   # las reglas del servidor (npm i @elect
 
 Para usar un servidor propio hay que crear un proyecto en Supabase, aplicar `supabase/schema.sql` y después lo que hay en `supabase/migrations`, y poner la dirección y la clave pública en `supabase.properties`. Sin servidor, la app funciona solo con las rutas del móvil. Los mapas de Google necesitan una clave en `MAPS_API_KEY`.
 
-Cada cambio en `main` pasa las pruebas, se compila, se firma y se publica en [Releases](../../releases).
+Cada cambio en `main` pasa las pruebas, se compila, se firma y se guarda en las [versiones](../../releases) de este repositorio, que es privado.
+
+## Publicar una versión
+
+El código está aquí, en `ivarrado/ivaruta` (privado). Las descargas están en [`ivarrado/ivaruta-descargas`](https://github.com/ivarrado/ivaruta-descargas) (público), que es donde las buscan la web, la app, AltStore y SideStore. **Allí no se sube nunca código.** Para que una versión le llegue a la gente hay que copiarla allí:
+
+- **Android:** cambiar en su rama `main` los archivos `Ivaruta.apk` y `version.json` por los de la versión nueva, y añadir a este último `fecha` y `bytes`, que usa la web.
+- **iPhone:** cambiar en su rama `iphone` el archivo `tienda/fuente.json` y subir la app a `tienda/iphone-X.Y.Z-N/Ivaruta.ipa`. Las direcciones de la ficha tienen que apuntar allí, no a este repositorio.
+
+Las versiones de Android hasta la 2.4.0 buscaban las novedades aquí, así que ya no avisan: hay que bajarse la siguiente desde la web.
+
+La web sale de la carpeta `docs` de este repositorio.
 
 ## Datos y licencias
 
-El código tiene licencia [GPL-3.0](LICENSE).
+© 2026 ivarrado. Todos los derechos reservados: ver [LICENSE](LICENSE).
 
 - Senderos homologados: © FEDME, del Centro de Descargas del CNIG (CC BY 4.0). Ivaruta no usa sus logotipos ni sus marcas.
 - Caminos de Santiago: © FEAACS y asociaciones jacobeas europeas, datos de «Caminos de Santiago en Europa» del IGN (CC BY 4.0), con el trazado simplificado. Están todos los de España y, de Francia y Portugal, los que llegan hasta ella.
 - Mapas: Instituto Geográfico Nacional y PNOA (CC BY 4.0 ign.es, scne.es), colaboradores de OpenStreetMap (ODbL), OpenTopoMap (CC BY-SA) y waymarkedtrails.org (CC BY-SA).
 - Cimas, fuentes y refugios: colaboradores de OpenStreetMap (ODbL).
-- Relieve: Terrain Tiles, en AWS Open Data. Algunas altitudes: Copernicus DEM, a través de Open-Meteo (CC BY 4.0).
+- Relieve: Terrain Tiles, en AWS Open Data; en el 3D, Mapterhorn como respaldo. Algunas altitudes: Copernicus DEM, a través de Open-Meteo (CC BY 4.0).
 - Previsión: MET Norway (CC BY 4.0).
 - Fotos de los senderos: Wikimedia Commons, con su autor y su licencia en cada ficha.
 - Letra: Barlow, de Jeremy Tribby (OFL). Vista 3D: MapLibre GL JS (BSD).

@@ -36,7 +36,7 @@ data class Version(val version: String, val cambios: String = "")
  * En Android lee version.json, que se publica junto al APK; en el iPhone, la ficha de la que instalan AltStore y SideStore.
  */
 object Versiones {
-    const val APK = "https://github.com/ivarrado/ivaruta/releases/latest/download/Ivaruta.apk"
+    const val APK = "https://github.com/ivarrado/ivaruta-descargas/raw/main/Ivaruta.apk"
     private const val CANAL = "versiones"
     private const val NOTIF = 44
     private const val CADA_MS = 6 * 3_600_000L
@@ -45,8 +45,8 @@ object Versiones {
     /** En la edición de Google Play ya avisa y actualiza Google */
     val activo = BuildConfig.FLAVOR != "play"
 
-    internal const val PARA_ANDROID = "https://github.com/ivarrado/ivaruta/releases/latest/download/version.json"
-    internal const val PARA_IPHONE = "https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/fuente.json"
+    internal const val PARA_ANDROID = "https://raw.githubusercontent.com/ivarrado/ivaruta-descargas/main/version.json"
+    internal const val PARA_IPHONE = "https://raw.githubusercontent.com/ivarrado/ivaruta-descargas/iphone/tienda/fuente.json"
     /** La versión instalada; las pruebas la cambian. */
     internal var instalada = BuildConfig.VERSION_NAME
 

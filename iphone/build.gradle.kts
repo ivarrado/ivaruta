@@ -50,7 +50,7 @@ val retoques: Map<String, List<Pair<String, String>>> = mapOf(
     "ui/components/Capas.kt" to listOf("Con los mapas de Google no" to "Con los mapas de Apple no"),
     "ui/profile/AjustesScreen.kt" to listOf("scne.es) y Google." to "scne.es) y Apple."),
     "ui/tresd/TresDScreen.kt" to listOf(
-        "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) {" to "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) : android.webkit.Puente3D {",
+        "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: (String) -> Unit) {" to "private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: (String) -> Unit) : android.webkit.Puente3D {",
         "@JavascriptInterface fun" to "override fun",
         "import android.webkit.JavascriptInterface" to "",
         "shouldOverrideUrlLoading(v: WebView, q: WebResourceRequest)" to "shouldOverrideUrlLoading(v: WebView?, q: WebResourceRequest?)",

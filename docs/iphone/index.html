@@ -68,11 +68,11 @@ main li+li{margin-top:10px}
   <p>Abre esta página en el iPhone y pulsa el botón. Después busca Ivaruta en AltStore e instálala.</p>
   <div class="tienda">
     <div>
-      <a class="boton" href="altstore-classic://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta%2Fiphone%2Ftienda%2Ffuente.json">Añadir a AltStore</a>
-      <a class="boton copia" href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta%2Fiphone%2Ftienda%2Ffuente.json">Añadir a SideStore</a>
+      <a class="boton" href="altstore-classic://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta-descargas%2Fiphone%2Ftienda%2Ffuente.json">Añadir a AltStore</a>
+      <a class="boton copia" href="sidestore://source?url=https%3A%2F%2Fraw.githubusercontent.com%2Fivarrado%2Fivaruta-descargas%2Fiphone%2Ftienda%2Ffuente.json">Añadir a SideStore</a>
     </div>
     <p>¿No se abre? Copia esta dirección y pégala en la tienda, en <b>Sources</b>, con el botón <b>+</b>.</p>
-    <code id="direccion">https://raw.githubusercontent.com/ivarrado/ivaruta/iphone/tienda/fuente.json</code>
+    <code id="direccion">https://raw.githubusercontent.com/ivarrado/ivaruta-descargas/iphone/tienda/fuente.json</code>
     <div style="margin-top:12px"><button class="boton copia" id="copiar" type="button">Copiar dirección</button></div>
     <p id="version" hidden></p>
   </div>
@@ -110,7 +110,6 @@ main li+li{margin-top:10px}
       <img src="/img/logotipo-claro.svg" alt="Ivaruta" width="130" height="32" loading="lazy">
       <p style="margin-top:18px">Hecha por <a href="https://github.com/ivarrado">ivarrado</a>, en Granada.</p>
       <p><a href="/privacidad/">Privacidad</a></p>
-      <p><a href="https://github.com/ivarrado/ivaruta">Código fuente</a></p>
     </div>
     <small><p>Mapas © Instituto Geográfico Nacional (CC BY 4.0 scne.es). Los datos son orientativos. Antes de salir, consulta la información oficial y respeta la señalización.</p></small>
   </div>
@@ -124,7 +123,7 @@ $("copiar").addEventListener("click", async () => {
 });
 // La versión sale de la misma ficha que leen las tiendas. Si el archivo aún no está subido, se avisa
 fetch(dir).then((r) => r.json()).then(async ({ apps: [{ versions: [v] }] }) => {
-  const r = await fetch(`https://api.github.com/repos/ivarrado/ivaruta/releases/tags/${v.downloadURL.split("/").at(-2)}`);
+  const r = await fetch(v.downloadURL, { method: "HEAD" });
   if (r.status === 404) return void ($("aviso").hidden = false);
   $("version").textContent = `Versión ${v.version}, del ${new Date(v.date).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}. ${Math.round(v.size / 1048576)} MB.`; $("version").hidden = false;
 }).catch(() => {});
