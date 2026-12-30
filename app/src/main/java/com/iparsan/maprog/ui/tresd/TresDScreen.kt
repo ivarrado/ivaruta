@@ -39,7 +39,7 @@ import java.util.Locale
 @Composable
 fun TresDScreen(localId: Long?, remoteId: String?, onBack: () -> Unit) {
     val repo = MaprogApp.instance.repo
-    var intento by remember { mutableIntStateOf(0) }; var fallo by remember { mutableStateOf(false) }
+    var intento by remember { mutableIntStateOf(0) }; var vez by remember { mutableIntStateOf(0) }; var fallo by remember { mutableStateOf(false) }
     val t by produceState<TrailFull?>(null, intento) { fallo = false; value = runCatching { if (localId != null) repo.loadLocal(localId) else remoteId?.let { r -> repo.trails.byRemoteId(r)?.let { repo.loadLocal(it.id) } ?: repo.loadRemote(r) } }.getOrNull(); fallo = (value?.points?.size ?: 0) < 2 }
     val online by Connectivity.online
     Box(Modifier.fillMaxSize().background(Pinsapo)) {
@@ -48,30 +48,36 @@ fun TresDScreen(localId: Long?, remoteId: String?, onBack: () -> Unit) {
             !online -> Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) { Vacio("La vista 3D necesita conexión", "Descarga el relieve y la foto de la zona mientras te mueves por ella.", icono = Icons.Filled.CloudOff) } }
             fallo -> Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) { Vacio("No se ha podido cargar la ruta", "Comprueba la conexión y vuelve a probar.", icono = Icons.Filled.CloudOff, accion = "Reintentar") { intento++ } } }
             r == null || r.points.size < 2 -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Retama)
-            else -> Vista(Nombres.de(r.name, r.ref).titulo, r.points)
+            else -> key(vez) { Vista(Nombres.de(r.name, r.ref).titulo, r.points) { vez++ } }
         }
         BotonMapa(Icons.Filled.Close, "Cerrar", Modifier.statusBarsPadding().padding(12.dp), onClick = onBack)
     }
 }
 
-private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: () -> Unit) {
+private class Puente(val json: String, val avisa: (Double, Double, Boolean) -> Unit, val listo: () -> Unit, val falla: (String) -> Unit) {
     @JavascriptInterface fun puntos() = json
     @JavascriptInterface fun avisa(m: Double, e: Double, volando: Boolean) = avisa.invoke(m, e, volando)
     @JavascriptInterface fun listo() = listo.invoke()
-    @JavascriptInterface fun falla(@Suppress("UNUSED_PARAMETER") e: String) = falla.invoke()
+    @JavascriptInterface fun falla(e: String) = falla.invoke(e)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun BoxScope.Vista(titulo: String, puntos: List<TrackPt>) {
+private fun BoxScope.Vista(titulo: String, puntos: List<TrackPt>, onOtra: () -> Unit) {
     var metros by remember { mutableDoubleStateOf(0.0) }; var ele by remember { mutableDoubleStateOf(0.0) }
-    var volando by remember { mutableStateOf(false) }; var listo by remember { mutableStateOf(false) }; var mal by remember { mutableStateOf(false) }
+    var volando by remember { mutableStateOf(false) }; var listo by remember { mutableStateOf(false) }; var mal by remember { mutableStateOf<String?>(null) }; var nota by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }; var rapido by remember { mutableStateOf(false) }
     val total = remember(puntos) { TrackMath.cumulative(puntos).last() }
     // Con 3 m de tolerancia se ve igual y el vuelo va más suelto
     val json = remember(puntos) { TrackMath.simplify(puntos, 3.0).joinToString(",", "[", "]") { String.format(Locale.US, "[%.6f,%.6f,%.0f]", it.lat, it.lon, it.ele) } }
     fun js(s: String) { web?.evaluateJavascript(s, null) }
-    if (mal) { Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) { Vacio("Este móvil no puede mostrar el 3D", "Actualiza «Android System WebView» en Google Play y vuelve a probar.", icono = Icons.Filled.ViewInAr) } }; return }
+    if (mal != null) {
+        Column(Modifier.align(Alignment.Center)) { Surface(shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(20.dp)) {
+            if (mal == "red") Vacio("No llegan los mapas", "La foto y el relieve se descargan de internet y no han llegado. Prueba con otra conexión: datos en vez de wifi, o al revés.", icono = Icons.Filled.CloudOff, accion = "Reintentar", onAccion = onOtra)
+            else Vacio("Este móvil no puede mostrar el 3D", "Actualiza «Android System WebView» en Google Play y vuelve a probar.", icono = Icons.Filled.ViewInAr, accion = "Reintentar", onAccion = onOtra)
+        } }
+        return
+    }
     AndroidView({ ctx ->
         val carga = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
         WebView(ctx).apply {
@@ -80,9 +86,9 @@ private fun BoxScope.Vista(titulo: String, puntos: List<TrackPt>) {
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(v: WebView, q: WebResourceRequest) = carga.shouldInterceptRequest(q.url)
                 override fun shouldOverrideUrlLoading(v: WebView, q: WebResourceRequest) = true // la vista no sale de aquí
-                override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { mal = true; return true }
+                override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail): Boolean { mal = "visor"; return true }
             }
-            addJavascriptInterface(Puente(json, { m, e, si -> post { metros = m; ele = e; volando = si } }, { post { listo = true; evaluateJavascript("setTimeout(()=>v&&v.vuela(),1800)", null) } }, { post { mal = true } }), "Ivaruta")
+            addJavascriptInterface(Puente(json, { m, e, si -> post { metros = m; ele = e; volando = si } }, { post { listo = true; evaluateJavascript("setTimeout(()=>v&&v.vuela(),1800)", null) } }, { e -> post { when (e) { "relieve" -> nota = "No llega el relieve: la ruta se ve en plano."; "foto" -> nota = "No llega la foto aérea."; else -> mal = e } } }), "Ivaruta")
             loadUrl("https://appassets.androidplatform.net/assets/tresd/index.html"); web = this
         }
     }, Modifier.fillMaxSize(), onRelease = { it.removeJavascriptInterface("Ivaruta"); it.destroy() })
@@ -99,6 +105,7 @@ private fun BoxScope.Vista(titulo: String, puntos: List<TrackPt>) {
             Dato("Recorrido", Fmt.km(metros), Modifier.padding(start = 16.dp).weight(1f), 24, Color.White); Dato("Altitud", if (ele > 0) Fmt.m(ele) else "–", Modifier.weight(1f), 24, Color.White)
         }
         Slider((metros / total).toFloat().coerceIn(0f, 1f), { js("v&&v.ve($it)") }, colors = SliderDefaults.colors(thumbColor = Retama, activeTrackColor = Retama, inactiveTrackColor = Color.White.copy(alpha = 0.25f)))
-        Text("Foto PNOA: CC BY 4.0 scne.es. Relieve: Terrain Tiles", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
+        nota?.let { Text(it, Modifier.padding(bottom = 4.dp), color = Retama, style = MaterialTheme.typography.bodySmall) }
+        Text("Foto PNOA: CC BY 4.0 scne.es. Relieve: Terrain Tiles y Mapterhorn", color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall)
     }
 }

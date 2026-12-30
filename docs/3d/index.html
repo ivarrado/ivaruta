@@ -33,7 +33,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#0F3D3A;color:#fff}
   <h1 id="titulo"></h1>
   <div class="fila"><button class="boton" id="vuela">Volar</button><div><b id="km">0 m</b><span>Recorrido</span></div><div><b id="alt">0 m</b><span>Altitud</span></div><button class="boton papel" id="entera">Ver entera</button></div>
   <input id="barra" type="range" min="0" max="1000" value="0" aria-label="Avanzar por la ruta">
-  <small>Foto PNOA, CC BY 4.0 scne.es. Relieve: Terrain Tiles. Trazado: ver la ficha de la ruta.</small>
+  <small>Foto PNOA, CC BY 4.0 scne.es. Relieve: Terrain Tiles y Mapterhorn. Trazado: ver la ficha de la ruta.</small>
 </div>
 <script src="/lib/tresd/compat.js"></script>
 <script src="/lib/tresd/maplibre-gl.js"></script>
@@ -52,7 +52,7 @@ try {
     v = Vuelo("mapa", t.points.map((p) => [p.lat, p.lon, p.ele ?? 0]), {
       avisa: (m, e, volando) => { $("km").textContent = km(m).join(" "); $("alt").textContent = metros(e || 0).join(" "); $("vuela").textContent = volando ? "Parar" : "Volar"; if (v) $("barra").value = m / v.total * 1000; },
       listo: () => { $("aviso").hidden = true; $("mandos").hidden = false; if (!quieto) setTimeout(() => v.vuela(), 2000); },
-      falla: () => falla("Este navegador no puede mostrar mapas en 3D"),
+      falla: (e) => { if (e === "red") falla("No llegan los mapas. Prueba con otra conexión y recarga la página."); else if (e !== "relieve" && e !== "foto") falla("Este navegador no puede mostrar mapas en 3D"); },
     });
     if (v) { $("vuela").onclick = () => v.alterna(); $("entera").onclick = () => v.entera(); $("barra").oninput = (e) => v.ve(e.target.value / 1000); }
   }
